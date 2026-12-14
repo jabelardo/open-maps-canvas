@@ -115,8 +115,13 @@ describe("the Caracas dataset module", () => {
   const manifest = readJson("../datasets/open-maps-canvas-caracas/module.json");
   const entry = manifest.flags[MODULE_ID].datasets[0];
 
-  it("requires the core module", () => {
-    expect(manifest.relationships.requires).toContainEqual({ id: MODULE_ID, type: "module" });
+  it("requires the core module, with its manifest so Foundry can install it too", () => {
+    const core = readJson("../module.json");
+    expect(manifest.relationships.requires).toContainEqual({ id: MODULE_ID, type: "module", manifest: core.manifest });
+  });
+
+  it("has the version of the core module, as both are released together", () => {
+    expect(manifest.version).toBe(readJson("../module.json").version);
   });
 
   it("has 194 valid pins, all inside its region", () => {

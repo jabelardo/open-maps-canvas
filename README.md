@@ -9,6 +9,20 @@ map in the browser with MapLibre and the keyless [OpenFreeMap](https://openfreem
 data), so it needs no licence key or render server. FantasyMaps worlds are not supported yet; `STYLES` in
 `scripts/constants.mjs` is where another provider would go.
 
+## Install
+
+In Foundry, go to **Add-on Modules**, click **Install Module** and paste this manifest URL:
+
+```text
+https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.json
+```
+
+For the Caracas 2010 pins, install this one too:
+
+```text
+https://github.com/jabelardo/open-maps-canvas/releases/latest/download/open-maps-canvas-caracas.json
+```
+
 ## Use
 
 1. Open the **Journal Notes** controls and click **Open Maps Canvas** (GM only).
@@ -127,15 +141,16 @@ ln -s "$PWD/datasets/open-maps-canvas-caracas" <foundry data>/Data/modules/open-
 ```
 
 The tools need Node 20 or later. They are only for development: Foundry does not use `package.json`,
-`node_modules/` or `tests/`, so leave them out of a release zip.
+`node_modules/` or `tests/`, and the release zips leave them out.
 
 ```sh
-npm install         # Biome and Vitest
-npm run lint        # Biome: lint and formatting of JS, CSS, JSON and Markdown
-npm run format      # Biome: format and apply the safe fixes
-npm test            # Vitest: unit tests
-npm run test:watch  # tests again on every change
-npm run check       # what CI would run: lint, then tests
+npm install                 # Biome and Vitest
+npm run lint                # Biome: lint and formatting of JS, CSS, JSON and Markdown
+npm run format              # Biome: format and apply the safe fixes
+npm test                    # Vitest: unit tests
+npm run test:watch          # tests again on every change
+npm run check               # what CI would run: lint, then tests
+npm run package -- 0.2.0    # the release files of version 0.2.0, in dist/
 ```
 
 `biome.json` keeps `vendor/` and the dataset files out of the checks, and declares the Foundry globals, so an
@@ -143,6 +158,18 @@ undeclared name is an error. The unit tests run in Node against a small stand-in
 (`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, keeping a scene's pins in step with
 its set, and the pin rules: who sees a pin, what a double click does for the GM and for a player, and showing or
 hiding pins. The map window and the image rendering need a browser and are not covered.
+
+### Releasing
+
+1. Put the new version in `module.json` and in `datasets/open-maps-canvas-caracas/module.json`, and add a
+   `## 0.2.0 - <date>` section to `CHANGELOG.md`.
+2. Commit, then push the commit and a tag for the version: `git tag v0.2.0 && git push origin master v0.2.0`.
+
+The tag starts the **Release** workflow (`.github/workflows/release.yml`). It runs the lint and the tests, builds
+the release files with `tools/package.sh` and publishes a GitHub release with the changelog section as its notes.
+The release carries each module's manifest and zip; the manifest URLs under [Install](#install) always point at
+the latest one. The workflow stops if the tag does not match both manifests, or if the changelog has no section
+for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-release, which those URLs skip.
 
 ## API
 
