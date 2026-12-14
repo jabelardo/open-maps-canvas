@@ -17,12 +17,6 @@ In Foundry, go to **Add-on Modules**, click **Install Module** and paste this ma
 https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.json
 ```
 
-For the Caracas 2010 pins, install this one too:
-
-```text
-https://github.com/jabelardo/open-maps-canvas/releases/latest/download/open-maps-canvas-caracas.json
-```
-
 ## Use
 
 1. Open the **Journal Notes** controls and click **Open Maps Canvas** (GM only).
@@ -127,17 +121,30 @@ A dataset lives in its own module that requires this one and lists its files in 
 ] } }
 ```
 
-**Import from a dataset module** lists the datasets of the active modules.
-`datasets/open-maps-canvas-caracas/` is such a module, with the 194 places of Caracas 2010; install it as its
-own folder in `Data/modules/`.
+**Import from a dataset module** lists the datasets of the active modules. `examples/landmarks.json` is a small
+dataset to try **Import from a file** with.
+
+A dataset module can also carry an Adventure compendium with journals and map scenes. Importing that adventure
+imports the module's pin sets too, so its scenes get their pins and the pins open its journals. For that, give
+the journals fixed ids and put their UUIDs (`JournalEntry.<id>`, or `JournalEntry.<id>.JournalEntryPage.<id>`) in
+the pins' `journalUuid`, and give each scene the flags of a map scene:
+
+```json
+"flags": { "open-maps-canvas": {
+  "setId": "caracas-2010",
+  "bounds": { "west": -66.94, "south": 10.49, "east": -66.87, "north": 10.52 }
+} }
+```
+
+The bounds are the edges of the scene's map image, which must be a Web Mercator map such as the ones this module
+draws.
 
 ## Development
 
-Link both modules into Foundry's data folder, so Foundry loads them straight from the repository:
+Link the module into Foundry's data folder, so Foundry loads it straight from the repository:
 
 ```sh
 ln -s "$PWD" <foundry data>/Data/modules/open-maps-canvas
-ln -s "$PWD/datasets/open-maps-canvas-caracas" <foundry data>/Data/modules/open-maps-canvas-caracas
 ```
 
 The tools need Node 20 or later. They are only for development: Foundry does not use `package.json`,
@@ -161,14 +168,14 @@ hiding pins. The map window and the image rendering need a browser and are not c
 
 ### Releasing
 
-1. Put the new version in `module.json` and in `datasets/open-maps-canvas-caracas/module.json`, and give
-   `CHANGELOG.md` a `## 0.2.0 - <date>` section (rename `## Unreleased`, if there is one).
+1. Put the new version in `module.json`, and give `CHANGELOG.md` a `## 0.2.0 - <date>` section (rename
+   `## Unreleased`, if there is one).
 2. Commit, then push the commit and a tag for the version: `git tag v0.2.0 && git push origin master v0.2.0`.
 
 The tag starts the **Release** workflow (`.github/workflows/release.yml`). It runs the lint and the tests, builds
 the release files with `tools/package.sh` and publishes a GitHub release with the changelog section as its notes.
-The release carries each module's manifest and zip; the manifest URLs under [Install](#install) always point at
-the latest one. The workflow stops if the tag does not match both manifests, or if the changelog has no section
+The release carries the module's manifest and zip; the manifest URL under [Install](#install) always points at
+the latest one. The workflow stops if the tag does not match the manifest, or if the changelog has no section
 for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-release, which those URLs skip.
 
 ## API

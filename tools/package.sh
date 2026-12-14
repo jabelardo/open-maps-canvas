@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the release files of both modules in dist/: each module's manifest, with the version and the download URL
-# of its release, its zip, and the release notes (the version's section of CHANGELOG.md).
+# Builds the release files in dist/: the manifest, with the version and the download URL of its release, the
+# module's zip, and the release notes (the version's section of CHANGELOG.md).
 # Usage: tools/package.sh VERSION [OWNER/REPO]
 set -euo pipefail
 
@@ -16,11 +16,9 @@ fail() {
   exit 1
 }
 
-# The manifests in the repository carry the version already: bump them before tagging
-for manifest in module.json datasets/open-maps-canvas-caracas/module.json; do
-  found="$(jq -r .version "$root/$manifest")"
-  [[ "$found" == "$version" ]] || fail "$manifest has version $found, not $version"
-done
+# The manifest in the repository carries the version already: bump it before tagging
+found="$(jq -r .version "$root/module.json")"
+[[ "$found" == "$version" ]] || fail "module.json has version $found, not $version"
 
 notes="$(awk -v v="$version" '
   index($0, "## " v " ") == 1 || $0 == "## " v { on = 1; next }
@@ -50,9 +48,7 @@ package() {
 }
 
 package open-maps-canvas module.json "$root" \
-  scripts styles templates lang assets vendor README.md CHANGELOG.md
-package open-maps-canvas-caracas open-maps-canvas-caracas.json "$root/datasets/open-maps-canvas-caracas" \
-  data
+  scripts styles templates lang assets vendor examples README.md CHANGELOG.md
 
 rm -rf "$dist/stage"
 echo "dist/: $(cd "$dist" && ls | tr '\n' ' ')"

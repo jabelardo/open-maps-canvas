@@ -3,6 +3,18 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- Importing an adventure from a dataset module imports the module's pin sets too: its map scenes get their pins and
+  the pins open its journals.
+- `examples/landmarks.json`, a small dataset to try the import with.
+
+### Removed
+
+- The `open-maps-canvas-caracas` dataset module, which was only an example. Its last release is 0.1.1.
+
 ## 0.1.1 - 2026-12-14
 
 ### Added

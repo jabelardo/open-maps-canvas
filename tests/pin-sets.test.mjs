@@ -111,24 +111,19 @@ describe("parseDataset", () => {
   });
 });
 
-describe("the Caracas dataset module", () => {
-  const manifest = readJson("../datasets/open-maps-canvas-caracas/module.json");
-  const entry = manifest.flags[MODULE_ID].datasets[0];
+describe("the example dataset", () => {
+  const d = sets.parseDataset(readJson("../examples/landmarks.json"));
 
-  it("requires the core module, with its manifest so Foundry can install it too", () => {
-    const core = readJson("../module.json");
-    expect(manifest.relationships.requires).toContainEqual({ id: MODULE_ID, type: "module", manifest: core.manifest });
-  });
-
-  it("has the version of the core module, as both are released together", () => {
-    expect(manifest.version).toBe(readJson("../module.json").version);
-  });
-
-  it("has 194 valid pins, all inside its region", () => {
-    const d = sets.parseDataset(readJson(`../datasets/open-maps-canvas-caracas/${entry.path}`));
-    expect(d.id).toBe(entry.id);
-    expect(d.pins).toHaveLength(194);
+  it("is read whole, with a region worked out from its pins", () => {
+    expect(d.id).toBe("landmarks");
+    expect(d.pins).toHaveLength(5);
     for (const p of d.pins) expect(contains(d.region, p.lat, p.lng), p.id).toBe(true);
+  });
+
+  it("uses known pin types and fills in what a pin leaves out", () => {
+    expect(d.pins.map(p => p.type)).not.toContain("generic");
+    expect(d.pins[0]).toMatchObject({ note: "", secret: "", visible: false, journalUuid: null, sceneUuid: null });
+    expect(d.pins.find(p => p.id === "stonehenge")).toMatchObject({ visible: true, secret: "Only the GM reads this." });
   });
 });
 

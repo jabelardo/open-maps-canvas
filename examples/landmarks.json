@@ -1,0 +1,22 @@
+{
+  "format": "open-maps-canvas",
+  "version": 1,
+  "id": "landmarks",
+  "name": "Landmarks",
+  "markers": [
+    { "id": "eiffel-tower", "lat": 48.8584, "lng": 2.2945, "label": "Eiffel Tower", "type": "tower" },
+    { "id": "colosseum", "lat": 41.8902, "lng": 12.4922, "label": "Colosseum", "type": "archive" },
+    { "id": "sagrada-familia", "lat": 41.4036, "lng": 2.1744, "label": "Sagrada Família", "type": "church" },
+    { "id": "port-of-rotterdam", "lat": 51.9496, "lng": 4.1453, "label": "Port of Rotterdam", "type": "port" },
+    {
+      "id": "stonehenge",
+      "lat": 51.1789,
+      "lng": -1.8262,
+      "label": "Stonehenge",
+      "type": "occult",
+      "note": "A ring of standing stones.",
+      "secret": "Only the GM reads this.",
+      "visible": true
+    }
+  ]
+}

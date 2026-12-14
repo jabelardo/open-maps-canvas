@@ -1,4 +1,4 @@
-import { MODULE_ID, SIZES } from "./constants.mjs";
+import { loc, MODULE_ID, SIZES } from "./constants.mjs";
 import { MapDialog } from "./map-dialog.mjs";
 import { registerPinNote, toggleSelectedPinsVisible } from "./pin-note.mjs";
 import * as pinSets from "./pin-sets.mjs";
@@ -55,6 +55,23 @@ Hooks.on(`${MODULE_ID}.setChanged`, setId => {
 // are written
 Hooks.once("ready", () => {
   if (game.users?.activeGM?.isSelf) queueSync(null);
+});
+
+// An adventure imported from a dataset module brings the module's pin sets with it: its scenes get their pins and
+// the pins open its journals, which are in the world by now
+Hooks.on("importAdventure", async adventure => {
+  if (!game.user.isGM) return;
+  const owner = game.packs?.get(adventure?.pack)?.metadata?.packageName;
+  if (!owner) return;
+  for (const entry of pinSets.listModuleDatasets().filter(d => d.module === owner)) {
+    try {
+      const set = await pinSets.importModuleDataset(entry);
+      ui.notifications.info(loc("Import.Done", { name: set.name, count: set.pins.length }));
+    } catch (err) {
+      console.error(err);
+      ui.notifications.error(err.message);
+    }
+  }
 });
 
 Hooks.on("getSceneControlButtons", controls => {
