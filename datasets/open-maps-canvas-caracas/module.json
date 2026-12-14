@@ -2,7 +2,7 @@
   "id": "open-maps-canvas-caracas",
   "title": "Open Maps Canvas: Caracas 2010",
   "description": "Pin set for Open Maps Canvas: the places of the Caracas 2010 setting.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "authors": [{ "name": "Jose Gutierrez" }],
   "url": "https://github.com/jabelardo/open-maps-canvas",
   "manifest": "https://github.com/jabelardo/open-maps-canvas/releases/latest/download/open-maps-canvas-caracas.json",
