@@ -1,0 +1,17 @@
+{
+  "name": "open-maps-canvas",
+  "private": true,
+  "type": "module",
+  "description": "Foundry VTT module: real-world map scenes with pin sets.",
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "biome ci . && vitest run"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "vitest": "5.1.2"
+  }
+}

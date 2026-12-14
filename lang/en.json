@@ -1,0 +1,117 @@
+{
+  "OMC": {
+    "Title": "Open Maps Canvas",
+    "Style": "Map style",
+    "StyleCustom": "Custom style",
+    "Size": "Scene size",
+    "Hint": "Right-click the map to add a pin. Click a pin to edit it; on a scene, Ctrl (⌘ on a Mac) + click a pin. Yellow edge: links to a scene. Green: players see it.",
+    "Close": "Close",
+    "Save": "Save",
+    "Delete": "Delete",
+    "Cancel": "Cancel",
+    "Set": {
+      "Label": "Pin set",
+      "New": "New pin set",
+      "Edit": "Rename the set or change its region",
+      "Fit": "Show the set's region",
+      "ImportModule": "Import a set from a dataset module",
+      "ImportFile": "Import a set from a file",
+      "Export": "Export the set to a file",
+      "Delete": "Delete the set",
+      "None": "No pin sets yet",
+      "NeedOne": "Make or import a pin set first.",
+      "Name": "Name",
+      "RegionHint": "The set is attached to the region the map shows now.",
+      "UseView": "Use the current view as its region",
+      "UseViewHint": "The region is the city or area the set belongs to.",
+      "DeleteConfirm": "Delete the set «{name}» and its {count} pins? Its pins are removed from the scenes made of it."
+    },
+    "Pin": {
+      "Search": "Find a pin…",
+      "AddCentre": "Add a pin at the centre of the map",
+      "Move": "Pins can be dragged",
+      "Visible": "Players see it",
+      "Scene": "Scene",
+      "Journal": "Journal",
+      "Edit": "Edit the pin",
+      "Label": "Name",
+      "Type": "Type",
+      "Coords": "Latitude, longitude",
+      "VisibleHint": "Players see the pin, its name and its note on the scene.",
+      "Note": "Note",
+      "NoteHint": "Shown to players when the pin is visible.",
+      "Secret": "Secret",
+      "SecretHint": "For the GM only.",
+      "SceneHint": "Only the GM follows a pin to its scene: double-click to view it, Shift + double-click to activate it, Alt + double-click for the pin's card.",
+      "JournalUuid": "Journal UUID",
+      "JournalUuidHint": "A journal or a page, of this world or of a compendium.",
+      "EditTitle": "Pin: {name}",
+      "NewTitle": "New pin",
+      "BadCoords": "The coordinates are not numbers."
+    },
+    "Type": {
+      "generic": "Place",
+      "town": "Neighbourhood or town",
+      "church": "Church",
+      "danger": "Danger",
+      "tower": "Tower or building",
+      "occult": "Occult",
+      "anomaly": "Anomaly",
+      "archive": "Archive",
+      "port": "Port",
+      "airport": "Airport"
+    },
+    "Card": {
+      "NoNote": "Nothing is known of this place yet.",
+      "Journal": "Open the journal",
+      "Activate": "Activate the scene",
+      "View": "View the scene"
+    },
+    "Import": {
+      "NoModules": "No active module offers pin sets.",
+      "Dataset": "Pin set",
+      "Update": "updates the set of this world",
+      "Hint": "A set this world has already is updated: links to scenes and journals, what players see and pins added by hand are kept.",
+      "Do": "Import",
+      "Done": "«{name}»: {count} pins.",
+      "Failed": "The import failed: {error}",
+      "Confirm": "This world has the set «{name}» already. Update it with the file?"
+    },
+    "Generate": {
+      "Label": "Make a scene",
+      "DefaultName": "Map",
+      "Name": "Scene name",
+      "WithSet": "With the pins of «{name}» that the map shows.",
+      "NoSet": "Without pins: no set is chosen.",
+      "Working": "Drawing the map…",
+      "Done": "The scene «{name}» is ready.",
+      "Failed": "The map could not be drawn: {error}"
+    },
+    "Regenerate": {
+      "Label": "Redraw this scene",
+      "Hint": "Draw again the map of the scene on the canvas, in the style chosen here",
+      "NotOurs": "The scene on the canvas was not made by Open Maps Canvas.",
+      "Confirm": "Draw the map of «{name}» again in the style «{style}»?"
+    },
+    "Settings": {
+      "SceneSize": {
+        "Name": "Scene size",
+        "Hint": "Size in pixels of the scenes the module makes. Always 16:9."
+      },
+      "CustomStyle": {
+        "Name": "Custom map style",
+        "Hint": "URL of a MapLibre style (style.json), for instance one of MapTiler with your key. It is added to the list of styles."
+      }
+    },
+    "Visibility": {
+      "Show": "Show to the players",
+      "Hide": "Hide from the players",
+      "SelectAll": "Select every pin in the list",
+      "Count": "{count} of {total} selected",
+      "PickFirst": "Tick the pins in the list first.",
+      "SelectFirst": "Select pins on the scene first (drag a box around them with the Journal Notes tools).",
+      "ToggleSelected": "Show or hide the selected pins: each shown pin is hidden from the players, each hidden pin is shown",
+      "Toggled": "{shown} pins shown to the players, {hidden} hidden."
+    }
+  }
+}

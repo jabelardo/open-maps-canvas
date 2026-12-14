@@ -1,0 +1,60 @@
+// Web Mercator helpers. Bounds are {west, south, east, north} in degrees.
+const R = 6378137;
+const RAD = Math.PI / 180;
+
+export const mercX = lng => R * lng * RAD;
+export const mercY = lat => R * Math.log(Math.tan(Math.PI / 4 + (lat * RAD) / 2));
+const invX = x => x / R / RAD;
+const invY = y => (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) / RAD;
+
+/** Pixel position of a point on an image of the given size that covers the bounds. */
+export function project(bounds, width, height, lat, lng) {
+  const x0 = mercX(bounds.west),
+    x1 = mercX(bounds.east);
+  const y0 = mercY(bounds.north),
+    y1 = mercY(bounds.south);
+  return {
+    x: ((mercX(lng) - x0) / (x1 - x0)) * width,
+    y: ((mercY(lat) - y0) / (y1 - y0)) * height
+  };
+}
+
+/** The inverse of project. */
+export function unproject(bounds, width, height, x, y) {
+  const x0 = mercX(bounds.west),
+    x1 = mercX(bounds.east);
+  const y0 = mercY(bounds.north),
+    y1 = mercY(bounds.south);
+  return {
+    lat: invY(y0 + (y / height) * (y1 - y0)),
+    lng: invX(x0 + (x / width) * (x1 - x0))
+  };
+}
+
+export function contains(bounds, lat, lng) {
+  return lng >= bounds.west && lng <= bounds.east && lat >= bounds.south && lat <= bounds.north;
+}
+
+/** Ground metres covered by one pixel at the middle latitude of the bounds. */
+export function metresPerPixel(bounds, width) {
+  const midLat = (bounds.north + bounds.south) / 2;
+  return ((mercX(bounds.east) - mercX(bounds.west)) * Math.cos(midLat * RAD)) / width;
+}
+
+/** The bounds of a list of {lat, lng}, grown by a share of their size. Null for an empty list. */
+export function boundsOf(points, pad = 0.05) {
+  if (!points.length) return null;
+  let west = Infinity,
+    south = Infinity,
+    east = -Infinity,
+    north = -Infinity;
+  for (const p of points) {
+    west = Math.min(west, p.lng);
+    east = Math.max(east, p.lng);
+    south = Math.min(south, p.lat);
+    north = Math.max(north, p.lat);
+  }
+  const dx = Math.max((east - west) * pad, 0.002),
+    dy = Math.max((north - south) * pad, 0.002);
+  return { west: west - dx, south: south - dy, east: east + dx, north: north + dy };
+}

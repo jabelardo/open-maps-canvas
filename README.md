@@ -1,0 +1,150 @@
+# Open Maps Canvas
+
+A Foundry VTT module (v14; v13 also works) that turns a view of a real-world map into a 16:9 scene and puts
+pins on it. Pins belong to named sets, one per city or region; they can link to scenes and journals, and each
+one can be shown to or hidden from the players.
+
+The idea comes from [ofm-map-canvas](https://github.com/openfantasymap/ofm-map-canvas). This module draws the
+map in the browser with MapLibre and the keyless [OpenFreeMap](https://openfreemap.org) styles (OpenStreetMap
+data), so it needs no licence key or render server. FantasyMaps worlds are not supported yet; `STYLES` in
+`scripts/constants.mjs` is where another provider would go.
+
+## Use
+
+1. Open the **Journal Notes** controls and click **Open Maps Canvas** (GM only).
+2. Move the map. The view is always 16:9: what it shows is what the scene will show.
+3. Pick a pin set (or none) and click **Make a scene**. The image is saved under
+   `worlds/<world>/open-maps-canvas/`. Scene size is 1920 × 1080, 2560 × 1440 or 3840 × 2160.
+4. **Redraw this scene** draws the scene on the canvas again in the style chosen in the window.
+
+The scene has no grid; its ruler measures in metres or kilometres.
+
+## Pin sets
+
+A set is a named list of pins attached to one region. A scene is attached to the set chosen when it was made
+and shows the set's pins that fall inside it. Change a pin and every scene of its set follows.
+
+- **Right-click the map** to add a pin; click a pin (or its pencil in the list) to edit it.
+- On a scene, the GM opens the same form with **Ctrl + click** on a pin (**⌘ + click** on a Mac), on the Journal
+  Notes layer or the token layer.
+- Tick **Pins can be dragged** to move pins on the map. On a scene, dragging a pin moves it on the map too.
+- A pin has a name, a type (its icon), a note for the players, a secret for the GM, a scene and a journal.
+- Edit pins in this form, not in the note's own sheet: the next change to the set overwrites that sheet.
+
+### Showing pins to the players
+
+Pins start hidden. In the window, the eye beside a pin shows or hides it. To change several at once, tick them
+(the box at the top ticks every pin the search leaves in the list) and use the eye button above the list.
+On a v14 scene, select pins with the Journal Notes tools and use the **Show or hide the selected pins** tool
+(v13 cannot select notes on a scene). Both buttons turn over each selected pin on its own: the shown ones are
+hidden and the hidden ones shown.
+
+On a map scene, a shown pin is part of the map: the GM and the players see it on every layer, whether or not
+_Toggle Notes Display_ is on. Hidden pins are for GMs and assistant GMs, drawn fainter, where Foundry shows
+notes: on the Journal Notes layer, or on every layer with _Toggle Notes Display_ on. Other notes keep Foundry's
+rule.
+
+Pins have the size Foundry gives a new note. When the world loads, the GM's client brings the pins of every map
+scene up to date.
+
+### Clicking a pin on a scene
+
+| Who    | Pin                      | Result                                                                   |
+| ------ | ------------------------ | ------------------------------------------------------------------------ |
+| GM     | linked to a scene        | views the scene (Shift: activates it)                                    |
+| GM     | linked to a journal only | opens the journal                                                        |
+| GM     | Alt + double click       | the pin's card: note, secret, scene and journal buttons                  |
+| GM     | Ctrl / ⌘ + click         | the pin form                                                             |
+| Player | visible pin              | the journal if they may read it, otherwise a card with the name and note |
+
+Only the GM follows a pin to its scene.
+
+The secret is never copied to the scene, but pin sets are kept in a world setting, which Foundry sends to every
+client: a player who reads settings from the browser console can find it.
+
+## Datasets
+
+Pins travel as JSON files. **Export** writes the chosen set; **Import from a file** reads one. Importing a set
+the world already has updates it: its links to scenes and journals, what the players see and the pins added by
+hand are kept.
+
+```json
+{
+  "format": "open-maps-canvas",
+  "version": 1,
+  "id": "caracas-2010",
+  "name": "Caracas 2010",
+  "region": { "west": -67.35, "south": 10.1, "east": -66.25, "north": 10.7 },
+  "markers": [
+    {
+      "id": "plaza-bolivar",
+      "lat": 10.506,
+      "lng": -66.9146,
+      "label": "La plaza Bolívar",
+      "type": "town",
+      "note": "",
+      "secret": "",
+      "visible": false,
+      "journalUuid": null,
+      "sceneUuid": null
+    }
+  ]
+}
+```
+
+A bare `{ "markers": [...] }` file (the osm-world-map pins format) is read too; its region is worked out from
+its pins. Types: `generic`, `town`, `church`, `danger`, `tower`, `occult`, `anomaly`, `archive`, `port`,
+`airport`.
+
+### Dataset modules
+
+A dataset lives in its own module that requires this one and lists its files in `module.json`:
+
+```json
+"relationships": { "requires": [{ "id": "open-maps-canvas", "type": "module" }] },
+"flags": { "open-maps-canvas": { "datasets": [
+  { "id": "caracas-2010", "name": "Caracas 2010", "path": "data/caracas-2010.json" }
+] } }
+```
+
+**Import from a dataset module** lists the datasets of the active modules.
+`datasets/open-maps-canvas-caracas/` is such a module, with the 194 places of Caracas 2010; install it as its
+own folder in `Data/modules/`.
+
+## Development
+
+Link both modules into Foundry's data folder, so Foundry loads them straight from the repository:
+
+```sh
+ln -s "$PWD" <foundry data>/Data/modules/open-maps-canvas
+ln -s "$PWD/datasets/open-maps-canvas-caracas" <foundry data>/Data/modules/open-maps-canvas-caracas
+```
+
+The tools need Node 20 or later. They are only for development: Foundry does not use `package.json`,
+`node_modules/` or `tests/`, so leave them out of a release zip.
+
+```sh
+npm install         # Biome and Vitest
+npm run lint        # Biome: lint and formatting of JS, CSS, JSON and Markdown
+npm run format      # Biome: format and apply the safe fixes
+npm test            # Vitest: unit tests
+npm run test:watch  # tests again on every change
+npm run check       # what CI would run: lint, then tests
+```
+
+`biome.json` keeps `vendor/` and the dataset files out of the checks, and declares the Foundry globals, so an
+undeclared name is an error. The unit tests run in Node against a small stand-in for Foundry
+(`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, keeping a scene's pins in step with
+its set, and the pin rules: who sees a pin, what a double click does for the GM and for a player, and showing or
+hiding pins. The map window and the image rendering need a browser and are not covered.
+
+## API
+
+`game.modules.get("open-maps-canvas").api`: `open()`, `pinSets`, `createMapScene(options)`,
+`regenerateScene(scene, changes)`, `syncScenePins(scene)`, `syncScenesOfSet(setId)`,
+`toggleSelectedPinsVisible()`.
+
+## Credits
+
+Map data © OpenStreetMap contributors (ODbL); styles and tiles by OpenFreeMap and OpenMapTiles. The credit is
+drawn in the corner of every scene image. MapLibre GL JS 4.7.1 (BSD-3-Clause) is in `vendor/`.

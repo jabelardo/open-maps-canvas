@@ -1,0 +1,48 @@
+<div class="omc-layout">
+  <aside class="omc-side">
+    <div class="omc-row">
+      <label for="omc-set">{{localize "OMC.Set.Label"}}</label>
+      <select id="omc-set" name="set"></select>
+    </div>
+    <div class="omc-buttons">
+      <button type="button" data-action="newSet" data-tooltip="OMC.Set.New"><i class="fa-solid fa-plus"></i></button>
+      <button type="button" data-action="editSet" data-tooltip="OMC.Set.Edit"><i class="fa-solid fa-pen"></i></button>
+      <button type="button" data-action="fitSet" data-tooltip="OMC.Set.Fit"><i class="fa-solid fa-expand"></i></button>
+      <button type="button" data-action="importModule" data-tooltip="OMC.Set.ImportModule"><i class="fa-solid fa-cubes"></i></button>
+      <button type="button" data-action="importFile" data-tooltip="OMC.Set.ImportFile"><i class="fa-solid fa-file-import"></i></button>
+      <button type="button" data-action="exportSet" data-tooltip="OMC.Set.Export"><i class="fa-solid fa-file-export"></i></button>
+      <button type="button" data-action="deleteSet" data-tooltip="OMC.Set.Delete"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    <input type="file" class="omc-file" accept=".json,application/json" hidden>
+    <div class="omc-row">
+      <input type="search" class="omc-search" placeholder="{{localize "OMC.Pin.Search"}}">
+      <button type="button" data-action="addPin" data-tooltip="OMC.Pin.AddCentre"><i class="fa-solid fa-location-dot"></i></button>
+    </div>
+    <label class="omc-check"><input type="checkbox" class="omc-move"> {{localize "OMC.Pin.Move"}}</label>
+    <div class="omc-row omc-bulk">
+      <label class="omc-check" data-tooltip="OMC.Visibility.SelectAll"><input type="checkbox" class="omc-all"> <span class="omc-count"></span></label>
+      <span class="omc-spacer"></span>
+      <button type="button" data-action="togglePins" data-tooltip="OMC.Visibility.ToggleSelected"><i class="fa-solid fa-eye-slash"></i></button>
+    </div>
+    <ul class="omc-pins"></ul>
+    <p class="omc-hint">{{localize "OMC.Hint"}}</p>
+  </aside>
+  <section class="omc-main">
+    <div class="omc-bar">
+      <label>{{localize "OMC.Style"}}
+        <select name="style">
+          {{#each styles}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+        </select>
+      </label>
+      <label>{{localize "OMC.Size"}}
+        <select name="size">
+          {{#each sizes}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+        </select>
+      </label>
+      <span class="omc-coords"></span>
+      <button type="button" data-action="regenerate" data-tooltip="OMC.Regenerate.Hint"><i class="fa-solid fa-rotate"></i> {{localize "OMC.Regenerate.Label"}}</button>
+      <button type="button" data-action="generate" class="omc-primary"><i class="fa-solid fa-map"></i> {{localize "OMC.Generate.Label"}}</button>
+    </div>
+    <div class="omc-stage"><div class="omc-map"></div></div>
+  </section>
+</div>

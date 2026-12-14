@@ -1,0 +1,117 @@
+{
+  "OMC": {
+    "Title": "Open Maps Canvas",
+    "Style": "Estilo del mapa",
+    "StyleCustom": "Estilo propio",
+    "Size": "Tamaño de la escena",
+    "Hint": "Clic derecho en el mapa para añadir un pin. Clic en un pin para editarlo; en una escena, Ctrl (⌘ en Mac) + clic en el pin. Borde amarillo: lleva a una escena. Verde: los jugadores lo ven.",
+    "Close": "Cerrar",
+    "Save": "Guardar",
+    "Delete": "Borrar",
+    "Cancel": "Cancelar",
+    "Set": {
+      "Label": "Conjunto de pines",
+      "New": "Nuevo conjunto de pines",
+      "Edit": "Cambiar el nombre o la región del conjunto",
+      "Fit": "Mostrar la región del conjunto",
+      "ImportModule": "Importar un conjunto de un módulo de datos",
+      "ImportFile": "Importar un conjunto de un archivo",
+      "Export": "Exportar el conjunto a un archivo",
+      "Delete": "Borrar el conjunto",
+      "None": "Aún no hay conjuntos de pines",
+      "NeedOne": "Primero crea o importa un conjunto de pines.",
+      "Name": "Nombre",
+      "RegionHint": "El conjunto queda unido a la región que muestra ahora el mapa.",
+      "UseView": "Usar la vista actual como región",
+      "UseViewHint": "La región es la ciudad o la zona a la que pertenece el conjunto.",
+      "DeleteConfirm": "¿Borrar el conjunto «{name}» y sus {count} pines? Sus pines se quitan de las escenas hechas con él."
+    },
+    "Pin": {
+      "Search": "Buscar un pin…",
+      "AddCentre": "Añadir un pin en el centro del mapa",
+      "Move": "Los pines se pueden arrastrar",
+      "Visible": "Los jugadores lo ven",
+      "Scene": "Escena",
+      "Journal": "Diario",
+      "Edit": "Editar el pin",
+      "Label": "Nombre",
+      "Type": "Tipo",
+      "Coords": "Latitud, longitud",
+      "VisibleHint": "Los jugadores ven el pin, su nombre y su nota en la escena.",
+      "Note": "Nota",
+      "NoteHint": "Se muestra a los jugadores cuando el pin es visible.",
+      "Secret": "Secreto",
+      "SecretHint": "Solo para el DJ.",
+      "SceneHint": "Solo el DJ sigue un pin hasta su escena: doble clic para verla, Mayús + doble clic para activarla, Alt + doble clic para la ficha del pin.",
+      "JournalUuid": "UUID del diario",
+      "JournalUuidHint": "Un diario o una página, de este mundo o de un compendio.",
+      "EditTitle": "Pin: {name}",
+      "NewTitle": "Nuevo pin",
+      "BadCoords": "Las coordenadas no son números."
+    },
+    "Type": {
+      "generic": "Lugar",
+      "town": "Barrio o pueblo",
+      "church": "Iglesia",
+      "danger": "Peligro",
+      "tower": "Torre o edificio",
+      "occult": "Oculto",
+      "anomaly": "Anomalía",
+      "archive": "Archivo",
+      "port": "Puerto",
+      "airport": "Aeropuerto"
+    },
+    "Card": {
+      "NoNote": "Aún no se sabe nada de este lugar.",
+      "Journal": "Abrir el diario",
+      "Activate": "Activar la escena",
+      "View": "Ver la escena"
+    },
+    "Import": {
+      "NoModules": "Ningún módulo activo ofrece conjuntos de pines.",
+      "Dataset": "Conjunto de pines",
+      "Update": "actualiza el conjunto de este mundo",
+      "Hint": "Un conjunto que el mundo ya tiene se actualiza: se conservan los enlaces a escenas y diarios, lo que ven los jugadores y los pines añadidos a mano.",
+      "Do": "Importar",
+      "Done": "«{name}»: {count} pines.",
+      "Failed": "La importación falló: {error}",
+      "Confirm": "Este mundo ya tiene el conjunto «{name}». ¿Actualizarlo con el archivo?"
+    },
+    "Generate": {
+      "Label": "Crear una escena",
+      "DefaultName": "Mapa",
+      "Name": "Nombre de la escena",
+      "WithSet": "Con los pines de «{name}» que muestra el mapa.",
+      "NoSet": "Sin pines: no hay conjunto elegido.",
+      "Working": "Dibujando el mapa…",
+      "Done": "La escena «{name}» está lista.",
+      "Failed": "No se pudo dibujar el mapa: {error}"
+    },
+    "Regenerate": {
+      "Label": "Redibujar esta escena",
+      "Hint": "Dibuja de nuevo el mapa de la escena del lienzo, con el estilo elegido aquí",
+      "NotOurs": "La escena del lienzo no la hizo Open Maps Canvas.",
+      "Confirm": "¿Dibujar de nuevo el mapa de «{name}» con el estilo «{style}»?"
+    },
+    "Settings": {
+      "SceneSize": {
+        "Name": "Tamaño de la escena",
+        "Hint": "Tamaño en píxeles de las escenas que crea el módulo. Siempre 16:9."
+      },
+      "CustomStyle": {
+        "Name": "Estilo de mapa propio",
+        "Hint": "URL de un estilo de MapLibre (style.json), por ejemplo uno de MapTiler con tu clave. Se añade a la lista de estilos."
+      }
+    },
+    "Visibility": {
+      "Show": "Mostrar a los jugadores",
+      "Hide": "Ocultar a los jugadores",
+      "SelectAll": "Seleccionar todos los pines de la lista",
+      "Count": "{count} de {total} seleccionados",
+      "PickFirst": "Primero marca los pines en la lista.",
+      "SelectFirst": "Primero selecciona pines en la escena (arrastra un recuadro con las herramientas de notas).",
+      "ToggleSelected": "Mostrar u ocultar los pines seleccionados: cada pin visible se oculta a los jugadores y cada pin oculto se muestra",
+      "Toggled": "{shown} pines mostrados a los jugadores, {hidden} ocultos."
+    }
+  }
+}

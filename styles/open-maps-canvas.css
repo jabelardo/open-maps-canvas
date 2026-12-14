@@ -1,0 +1,202 @@
+.open-maps-canvas .omc-layout {
+  display: flex;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+.open-maps-canvas .omc-side {
+  flex: 0 0 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.open-maps-canvas .omc-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+.open-maps-canvas .omc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.open-maps-canvas .omc-row label {
+  flex: 0 0 auto;
+}
+.open-maps-canvas .omc-row select,
+.open-maps-canvas .omc-row input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.open-maps-canvas .omc-row button {
+  flex: 0 0 34px;
+}
+.open-maps-canvas .omc-buttons {
+  display: flex;
+  gap: 4px;
+}
+.open-maps-canvas .omc-buttons button {
+  flex: 1 1 0;
+  padding: 0;
+}
+.open-maps-canvas .omc-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.open-maps-canvas .omc-pins {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border, #7a7971);
+  border-radius: 4px;
+}
+.open-maps-canvas .omc-pins li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+}
+.open-maps-canvas .omc-pins li[hidden] {
+  display: none;
+}
+.open-maps-canvas .omc-pins li:nth-child(odd) {
+  background: rgba(127, 127, 127, 0.12);
+}
+.open-maps-canvas .omc-pins img {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  padding: 2px;
+  border-radius: 50%;
+  background: #444;
+}
+.open-maps-canvas .omc-pins .omc-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.open-maps-canvas .omc-pins i {
+  opacity: 0.7;
+  font-size: 0.85em;
+}
+.open-maps-canvas .omc-hint {
+  margin: 0;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+.open-maps-canvas .omc-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.open-maps-canvas .omc-bar label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.open-maps-canvas .omc-bar button {
+  flex: 0 0 auto;
+  width: auto;
+}
+.open-maps-canvas .omc-coords {
+  flex: 1 1 auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.open-maps-canvas .omc-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.open-maps-canvas .omc-map {
+  position: relative;
+}
+.open-maps-canvas.omc-busy .omc-main {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Pins on the map of the window */
+.open-maps-canvas .omc-marker {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #5a5a5a;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.open-maps-canvas .omc-marker img {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  pointer-events: none;
+}
+.open-maps-canvas .omc-marker.omc-visible {
+  background: #2e7d32;
+}
+.open-maps-canvas .omc-marker.omc-linked {
+  border-color: #ffb300;
+}
+
+/* Text of the map itself stays dark on its light controls whatever the Foundry theme */
+.open-maps-canvas .maplibregl-ctrl {
+  color: #222;
+}
+.open-maps-canvas .maplibregl-ctrl button {
+  width: 29px;
+  height: 29px;
+  min-height: 0;
+  background-color: transparent;
+  border: 0;
+}
+
+.open-maps-canvas .omc-card .omc-muted {
+  opacity: 0.7;
+  font-style: italic;
+}
+.open-maps-canvas .omc-card .omc-secret {
+  border-left: 3px solid #b71c1c;
+  padding-left: 8px;
+}
+.omc-pin-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.open-maps-canvas .omc-bulk .omc-spacer {
+  flex: 1 1 auto;
+}
+.open-maps-canvas .omc-pins .omc-pick {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.open-maps-canvas .omc-pins li a[data-action] {
+  cursor: pointer;
+}
+.open-maps-canvas .omc-pins li:not(.omc-shown) .omc-name {
+  opacity: 0.7;
+}
+.open-maps-canvas .omc-pins li.omc-shown [data-action="togglePin"] i {
+  opacity: 1;
+  color: #66bb6a;
+}
