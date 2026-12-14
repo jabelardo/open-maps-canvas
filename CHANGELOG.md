@@ -1,0 +1,38 @@
+# Changelog
+
+Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## 0.1.0 - 2026-12-14
+
+Initial import. Needs Foundry VTT 14.
+
+### Added
+
+- **Open Maps Canvas** window in the Journal Notes controls (GM only): move a real-world map and make a 16:9
+  scene of the view, 1920 × 1080, 2560 × 1440 or 3840 × 2160 pixels. Keyless OpenFreeMap styles (Liberty,
+  Bright, Positron, Dark, Fiord), or a MapLibre style of your own in the module settings.
+- **Redraw this scene** draws a map scene again from the view it was made of, in another style if wanted.
+- Map scenes have no grid; their ruler measures in metres or kilometres.
+- Named pin sets, one per city or region. A scene shows the pins of its set that fall inside it, and follows
+  every change to the set.
+- Pins with a name, a type, a note for the players, a secret for the GM, and a link to a scene or a journal.
+  Add one with a right click on the map; edit it in the window or, on a scene, with Ctrl + click (⌘ + click on a
+  Mac). Dragging a pin, in the window or on a scene, moves it on the map.
+- Ten pin types with their own icons: generic, town, church, danger, tower, occult, anomaly, archive, port and
+  airport.
+- Showing pins to the players, one by one or several at once: from the window, or on a scene with the **Show or
+  hide the selected pins** tool. Each selected pin is turned over on its own.
+- On a map scene, a shown pin stays on view on every layer. Hidden pins are for GMs and assistant GMs, drawn
+  fainter.
+- Double click on a pin: the GM views the linked scene (Shift activates it) or opens the linked journal, and
+  Alt + double click shows the pin's card. A player gets the journal if they may read it, otherwise a card with
+  the name and the note. Only the GM follows a pin to its scene.
+- Pins stay small on screen: they follow the zoom until they are 24 pixels wide, so zooming in pulls pins that are
+  close together apart. The client setting **Largest pin size on screen** changes the size; 0 lets pins grow with
+  the map like other notes.
+- Pin sets travel as JSON files: export a set, import a file, or import from a dataset module. Importing a set
+  the world already has keeps its links, what the players see and the pins added by hand.
+- `open-maps-canvas-caracas`, a dataset module with the 194 places of Caracas 2010.
+- English and Spanish.
+- An API on `game.modules.get("open-maps-canvas").api`.
