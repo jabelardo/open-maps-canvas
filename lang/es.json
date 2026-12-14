@@ -101,6 +101,10 @@
       "CustomStyle": {
         "Name": "Estilo de mapa propio",
         "Hint": "URL de un estilo de MapLibre (style.json), por ejemplo uno de MapTiler con tu clave. Se añade a la lista de estilos."
+      },
+      "PinScreenSize": {
+        "Name": "Tamaño máximo de los pines en pantalla",
+        "Hint": "En una escena de mapa, los pines dejan de crecer a partir de estos píxeles al acercar la vista, así que al acercarte se separan los pines que están juntos, como en un mapa web. Con 0 crecen con el mapa como las demás notas. Solo afecta a este ordenador."
       }
     },
     "Visibility": {

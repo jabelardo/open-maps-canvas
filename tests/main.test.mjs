@@ -16,13 +16,8 @@ function controls() {
 }
 
 describe("the Journal Notes controls", () => {
-  it("get the map window and, on v14, one tool to show or hide the selected pins", () => {
+  it("get the map window and one tool to show or hide the selected pins", () => {
     expect(controls()).toEqual(["select", "journal", "openMapsCanvas", "omcTogglePins"]);
-  });
-
-  it("get only the map window on v13, which cannot select notes", () => {
-    game.release.generation = 13;
-    expect(controls()).toEqual(["select", "journal", "openMapsCanvas"]);
   });
 
   it("are left alone for players", () => {

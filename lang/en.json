@@ -101,6 +101,10 @@
       "CustomStyle": {
         "Name": "Custom map style",
         "Hint": "URL of a MapLibre style (style.json), for instance one of MapTiler with your key. It is added to the list of styles."
+      },
+      "PinScreenSize": {
+        "Name": "Largest pin size on screen",
+        "Hint": "On a map scene, pins stop growing at this many pixels as you zoom in, so zooming in pulls pins that are close together apart, as on a web map. 0 lets them grow with the map like other notes. Applies only on this computer."
       }
     },
     "Visibility": {

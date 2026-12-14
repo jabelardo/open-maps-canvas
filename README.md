@@ -1,6 +1,6 @@
 # Open Maps Canvas
 
-A Foundry VTT module (v14; v13 also works) that turns a view of a real-world map into a 16:9 scene and puts
+A Foundry VTT module (v14) that turns a view of a real-world map into a 16:9 scene and puts
 pins on it. Pins belong to named sets, one per city or region; they can link to scenes and journals, and each
 one can be shown to or hidden from the players.
 
@@ -35,9 +35,8 @@ and shows the set's pins that fall inside it. Change a pin and every scene of it
 
 Pins start hidden. In the window, the eye beside a pin shows or hides it. To change several at once, tick them
 (the box at the top ticks every pin the search leaves in the list) and use the eye button above the list.
-On a v14 scene, select pins with the Journal Notes tools and use the **Show or hide the selected pins** tool
-(v13 cannot select notes on a scene). Both buttons turn over each selected pin on its own: the shown ones are
-hidden and the hidden ones shown.
+On a scene, select pins with the Journal Notes tools and use the **Show or hide the selected pins** tool. Both
+buttons turn over each selected pin on its own: the shown ones are hidden and the hidden ones shown.
 
 On a map scene, a shown pin is part of the map: the GM and the players see it on every layer, whether or not
 _Toggle Notes Display_ is on. Hidden pins are for GMs and assistant GMs, drawn fainter, where Foundry shows
@@ -46,6 +45,13 @@ rule.
 
 Pins have the size Foundry gives a new note. When the world loads, the GM's client brings the pins of every map
 scene up to date.
+
+### Pins that are close together
+
+A Foundry note grows with the zoom, so zooming in never separates two notes that overlap. Pins don't: they follow
+the zoom until they are 24 pixels wide on screen, then keep that size, and zooming in pulls a cluster apart the way
+a web map does. The client setting **Largest pin size on screen** changes the size for each person; 0 lets pins
+grow with the map like other notes. A pin is drawn as a disc with a white ring, like the markers in the window.
 
 ### Clicking a pin on a scene
 

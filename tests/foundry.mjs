@@ -3,12 +3,47 @@ import { vi } from "vitest";
 
 export const MODULE_ID = "open-maps-canvas";
 
-export function installFoundry({ isGM = true, generation = 14 } = {}) {
+/** A PIXI.Graphics that records what is drawn. */
+function graphics() {
+  const g = { calls: [], tint: 0, alpha: 0.4 };
+  for (const m of ["clear", "lineStyle", "beginFill", "drawCircle", "endFill"]) {
+    g[m] = (...args) => {
+      g.calls.push([m, ...args]);
+      return g;
+    };
+  }
+  return g;
+}
+
+/** Foundry's ControlIcon, as far as the pins' icon builds on it. */
+class ControlIcon {
+  constructor({ texture, size = 40 } = {}) {
+    this.texture = texture;
+    this.size = size;
+    this.alpha = 1;
+    this.bg = graphics();
+    this.border = graphics();
+    this.icon = {
+      position: {
+        set(x, y) {
+          Object.assign(this, { x, y });
+        }
+      }
+    };
+  }
+
+  _refresh() {
+    this.coreRefreshed = true;
+  }
+}
+
+export function installFoundry({ isGM = true } = {}) {
   const stored = new Map();
   const defaults = new Map();
 
   class ApplicationV2 {}
   globalThis.foundry = {
+    canvas: { containers: { ControlIcon } },
     utils: {
       deepClone: value => structuredClone(value),
       randomID: () => Math.random().toString(36).slice(2, 18),
@@ -26,7 +61,6 @@ export function installFoundry({ isGM = true, generation = 14 } = {}) {
   };
 
   globalThis.game = {
-    release: { generation },
     user: { id: "gm-user", isGM },
     settings: {
       register: (mod, key, config) => defaults.set(`${mod}.${key}`, config.default),
@@ -48,7 +82,19 @@ export function installFoundry({ isGM = true, generation = 14 } = {}) {
   globalThis.CONST = { GRID_TYPES: { GRIDLESS: 0 }, TEXT_ANCHOR_POINTS: { BOTTOM: 1 } };
   globalThis.CONFIG = { Note: { objectClass: class {} } };
   globalThis.ui = { notifications: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } };
-  globalThis.canvas = { notes: { controlled: [] } };
+  globalThis.canvas = { notes: { controlled: [] }, stage: { scale: { x: 1 } } };
+  globalThis.PIXI = {
+    Rectangle: class Rectangle {
+      constructor(x, y, width, height) {
+        Object.assign(this, { x, y, width, height });
+      }
+    },
+    Circle: class Circle {
+      constructor(x, y, radius) {
+        Object.assign(this, { x, y, radius });
+      }
+    }
+  };
   globalThis.fromUuid = vi.fn(async () => null);
   globalThis.fromUuidSync = vi.fn(() => null);
 }

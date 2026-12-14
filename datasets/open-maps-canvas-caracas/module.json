@@ -4,7 +4,7 @@
   "description": "Pin set for Open Maps Canvas: the places of the Caracas 2010 setting.",
   "version": "0.1.0",
   "authors": [{ "name": "Jose Gutierrez" }],
-  "compatibility": { "minimum": "13", "verified": "14" },
+  "compatibility": { "minimum": "14", "verified": "14" },
   "relationships": {
     "requires": [{ "id": "open-maps-canvas", "type": "module" }]
   },

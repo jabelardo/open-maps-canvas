@@ -70,8 +70,6 @@ Hooks.on("getSceneControlButtons", controls => {
     visible: true,
     onChange: () => MapDialog.open()
   };
-  // Notes can be selected on a scene from v14 on
-  if (game.release.generation < 14) return;
   notes.tools.omcTogglePins = {
     name: "omcTogglePins",
     title: "OMC.Visibility.ToggleSelected",

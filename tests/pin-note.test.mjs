@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { project } from "../scripts/geo.mjs";
-import { registerPinNote, toggleSelectedPinsVisible } from "../scripts/pin-note.mjs";
+import { fitPinsToZoom, pinScale, registerPinNote, toggleSelectedPinsVisible } from "../scripts/pin-note.mjs";
 import { getSet, registerPinSetSetting, saveSet } from "../scripts/pin-sets.mjs";
 import { MODULE_ID, pin } from "./foundry.mjs";
 
@@ -16,7 +16,29 @@ class CoreNote {
     this.coreClicked = false;
     // On the Journal Notes layer unless a test says otherwise
     this.layer = { active: true };
+    this.scale = {
+      x: 1,
+      set(x) {
+        this.x = x;
+      }
+    };
+    this._updateQuadtree = vi.fn();
   }
+
+  get bounds() {
+    const { x, y, iconSize } = this.document;
+    return new PIXI.Rectangle(x - iconSize / 2, y - iconSize / 2, iconSize, iconSize);
+  }
+
+  async _draw() {
+    this.controlIcon = this._drawControlIcon();
+  }
+
+  _drawControlIcon() {
+    return { core: true, alpha: 1, border: { tint: 0 } };
+  }
+
+  _applyRenderFlags() {}
 
   get isVisible() {
     return "core";
@@ -49,7 +71,17 @@ const MAP_SCENE = { flags: { [MODULE_ID]: { bounds: { west: 0, south: 0, east: 1
 
 function note(pinId, { visible = false, setId = "caracas", entry = null, parent = MAP_SCENE, onLayer = true } = {}) {
   const flags = pinId ? { [MODULE_ID]: { pinId, setId, visible, note: visible ? "El centro." : "" } } : {};
-  const n = new PinNote({ flags, label: pinId ?? "A note", entry, page: null, parent });
+  const n = new PinNote({
+    flags,
+    label: pinId ?? "A note",
+    entry,
+    page: null,
+    parent,
+    x: 500,
+    y: 300,
+    iconSize: 40,
+    texture: { src: "modules/open-maps-canvas/assets/pins/town.svg" }
+  });
   n.layer.active = onLayer;
   return n;
 }
@@ -432,5 +464,112 @@ describe("Ctrl + click (⌘ + click on a Mac) by the GM", () => {
     doubleClick(n, { ctrlKey: true });
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(scene.view).not.toHaveBeenCalled();
+  });
+});
+
+describe("pinScale", () => {
+  it("leaves a pin alone while it is smaller on screen than the cap", () => {
+    expect(pinScale(40, 0.5, 24)).toBe(1);
+    expect(pinScale(40, 0.6, 24)).toBe(1);
+  });
+
+  it("shrinks a pin past the cap so it keeps the cap's size on screen", () => {
+    expect(pinScale(40, 1, 24)).toBeCloseTo(0.6);
+    expect(40 * 3 * pinScale(40, 3, 24)).toBeCloseTo(24);
+  });
+
+  it("lets pins grow with the map with a cap of 0, and ignores nonsense", () => {
+    expect(pinScale(40, 3, 0)).toBe(1);
+    expect(pinScale(40, 0, 24)).toBe(1);
+    expect(pinScale(0, 1, 24)).toBe(1);
+    expect(pinScale(40, Number.NaN, 24)).toBe(1);
+  });
+});
+
+describe("the size of a pin on screen", () => {
+  it("has a client setting, 24 pixels by default", () => {
+    expect(game.settings.get(MODULE_ID, "pinScreenSize")).toBe(24);
+  });
+
+  it("is fitted when the pin is drawn", async () => {
+    canvas.stage.scale.x = 2;
+    const n = note("bare");
+    await n._draw();
+    expect(n.scale.x).toBeCloseTo(24 / 80);
+  });
+
+  it("goes for pins only", async () => {
+    canvas.stage.scale.x = 2;
+    const n = note(null);
+    await n._draw();
+    expect(n.scale.x).toBe(1);
+  });
+
+  it("follows the zoom of the canvas, and only when the zoom changes", () => {
+    const pins = [note("bare"), note("plaza", { visible: true })];
+    canvas.notes.placeables = pins;
+    canvas.stage.scale.x = 3;
+    Hooks.on.mock.calls.find(([name]) => name === "canvasPan")[1]();
+    expect(pins.map(n => n.scale.x * 40 * 3)).toEqual([expect.closeTo(24), expect.closeTo(24)]);
+
+    const fit = vi.spyOn(pins[0], "fitToZoom");
+    fitPinsToZoom();
+    expect(fit).not.toHaveBeenCalled();
+    fitPinsToZoom({ force: true });
+    expect(fit).toHaveBeenCalled();
+  });
+
+  it("gives the pin bounds of the size drawn, for selecting with a box", () => {
+    const n = note("bare");
+    n.fitToZoom(2, 24);
+    expect(n._updateQuadtree).toHaveBeenCalled();
+    expect(n.bounds).toEqual(new PIXI.Rectangle(494, 294, 12, 12));
+    n.fitToZoom(0.5, 24);
+    expect(n.bounds).toEqual(new PIXI.Rectangle(480, 280, 40, 40));
+  });
+
+  it("changes with the setting", () => {
+    const n = note("bare");
+    canvas.notes.placeables = [n];
+    canvas.stage.scale.x = 2;
+    game.settings.set(MODULE_ID, "pinScreenSize", 40);
+    fitPinsToZoom({ force: true });
+    expect(n.scale.x).toBeCloseTo(0.5);
+    game.settings.set(MODULE_ID, "pinScreenSize", 0);
+    fitPinsToZoom({ force: true });
+    expect(n.scale.x).toBe(1);
+  });
+});
+
+describe("the icon of a pin", () => {
+  it("is a disc with the type's glyph in the middle", () => {
+    const icon = note("bare")._drawControlIcon();
+    expect(icon).toBeInstanceOf(foundry.canvas.containers.ControlIcon);
+    expect(icon.texture).toContain("town.svg");
+    icon._refresh();
+    expect(icon.coreRefreshed).toBe(true);
+    expect(icon.bg.calls).toContainEqual(["drawCircle", 20, 20, 20]);
+    expect(icon.border.calls).toContainEqual(["drawCircle", 20, 20, 20]);
+    expect(icon.hitArea).toEqual(new PIXI.Circle(20, 20, 20));
+    expect(icon.icon.width).toBe(24);
+    expect([icon.icon.position.x, icon.icon.position.y]).toEqual([8, 8]);
+  });
+
+  it("is Foundry's own for notes that are not pins", () => {
+    expect(note(null)._drawControlIcon().core).toBe(true);
+  });
+
+  it("has a white ring, which Foundry's highlight still turns orange", async () => {
+    const idle = note("bare");
+    await idle._draw();
+    idle._refreshState();
+    expect(idle.controlIcon.border.tint).toBe(0xffffff);
+
+    const hovered = note("bare");
+    await hovered._draw();
+    hovered.hover = true;
+    hovered.controlIcon.border.tint = 0xff6400;
+    hovered._refreshState();
+    expect(hovered.controlIcon.border.tint).toBe(0xff6400);
   });
 });

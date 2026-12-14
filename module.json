@@ -4,7 +4,7 @@
   "description": "Turn a real-world map view into a 16:9 scene, with sets of map pins that link to scenes and journals.",
   "version": "0.1.0",
   "authors": [{ "name": "Jose Gutierrez" }],
-  "compatibility": { "minimum": "13", "verified": "14" },
+  "compatibility": { "minimum": "14", "verified": "14" },
   "esmodules": ["scripts/main.mjs"],
   "scripts": ["vendor/maplibre-gl.js"],
   "styles": ["vendor/maplibre-gl.css", "styles/open-maps-canvas.css"],

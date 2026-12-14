@@ -133,19 +133,16 @@ function gridFor(bounds, width) {
 export async function createMapScene({ name, setId, styleKey, style, center, zoom, width, height }) {
   const { blob, bounds } = await renderMapImage({ style, center, zoom, width, height });
   const src = await uploadImage(blob, name);
-  // From v14 the background belongs to the scene's first Level, not to the scene
-  const onLevels = game.release.generation >= 14;
   const scene = await Scene.create({
     name,
     width,
     height,
     padding: 0,
-    ...(onLevels ? {} : { background: { src }, backgroundColor: "#dddddd" }),
     grid: gridFor(bounds, width),
     tokenVision: false,
     flags: { [MODULE_ID]: { setId: setId ?? null, bounds, view: { styleKey, style, center, zoom, width, height } } }
   });
-  if (onLevels) await setBackground(scene, src);
+  await setBackground(scene, src);
   try {
     const { thumb } = await scene.createThumbnail();
     if (thumb) await scene.update({ thumb });
@@ -156,12 +153,9 @@ export async function createMapScene({ name, setId, styleKey, style, center, zoo
   return scene;
 }
 
+/** The background belongs to the scene's first Level, not to the scene; Scene.create drops one given there. */
 async function setBackground(scene, src) {
-  const level = scene.firstLevel ?? scene.levels?.contents?.[0];
-  if (level) {
-    return scene.updateEmbeddedDocuments("Level", [{ _id: level.id, background: { src, color: "#dddddd" } }]);
-  }
-  return scene.update({ "background.src": src }); // v13
+  return scene.updateEmbeddedDocuments("Level", [{ _id: scene.firstLevel.id, background: { src, color: "#dddddd" } }]);
 }
 
 /** Draw a scene's map again from the view it was made of (after a change of style or of map data). */

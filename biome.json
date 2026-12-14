@@ -28,7 +28,8 @@
       "User",
       "fromUuid",
       "fromUuidSync",
-      "maplibregl"
+      "maplibregl",
+      "PIXI"
     ]
   },
   "linter": {

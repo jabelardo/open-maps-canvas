@@ -106,6 +106,62 @@ async function onActivate(note, event) {
   return showCard(note);
 }
 
+/**
+ * How much smaller than its size a pin is drawn at a zoom, so that it is never more than `cap` pixels wide on screen.
+ * Below the cap a pin follows the zoom like any note; above it the pin keeps its size and zooming in spreads a
+ * cluster of pins apart, as on a web map. A cap of 0 lets pins grow with the map.
+ */
+export function pinScale(iconSize, zoom, cap) {
+  if (!(cap > 0) || !(zoom > 0) || !(iconSize > 0)) return 1;
+  return Math.min(1, cap / (iconSize * zoom));
+}
+
+const screenSize = () => Number(game.settings.get(MODULE_ID, "pinScreenSize")) || 0;
+
+/** The zoom the pins on the canvas were last fitted to. */
+let fittedZoom = null;
+
+/** Fit every pin on the canvas to the zoom; only when the zoom changed, unless forced. */
+export function fitPinsToZoom({ force = false } = {}) {
+  const zoom = canvas?.stage?.scale?.x;
+  const notes = canvas?.notes?.placeables;
+  if (!zoom || !notes) return;
+  if (!force && zoom === fittedZoom) return;
+  fittedZoom = zoom;
+  const cap = screenSize();
+  for (const note of notes) note.fitToZoom?.(zoom, cap);
+}
+
+/** The pin's disc: white ring, a white glyph, a fill like the Open Maps window's markers. */
+const PIN_FILL = 0x5a5a5a;
+
+/** The icon of a pin: a disc instead of Foundry's square, so that pins close together stay apart to the eye. */
+function definePinIcon() {
+  return class PinIcon extends foundry.canvas.containers.ControlIcon {
+    /** @override */
+    _refresh() {
+      super._refresh();
+      const r = this.size / 2;
+      const ring = this.size / 14;
+      this.bg.clear();
+      this.bg.lineStyle({ width: ring / 2, color: 0x000000, alpha: 0.5, alignment: 1 });
+      this.bg.beginFill(PIN_FILL);
+      this.bg.drawCircle(r, r, r);
+      this.bg.endFill();
+      this.bg.tint = 0xffffff;
+      this.bg.alpha = 1;
+      // The ring is white; Foundry tints it orange when the pin is hovered or selected (PinNote#_refreshState)
+      this.border.clear();
+      this.border.lineStyle({ width: ring, color: 0xffffff, alignment: 0 });
+      this.border.drawCircle(r, r, r);
+      const glyph = this.size * 0.6;
+      this.icon.width = this.icon.height = glyph;
+      this.icon.position.set(r - glyph / 2, r - glyph / 2);
+      this.hitArea = new PIXI.Circle(r, r, r);
+    }
+  };
+}
+
 /** Foundry's Toggle Notes Display: whether notes are on view away from the Journal Notes layer. */
 const notesToggled = () => !!game.settings.get("core", "notesDisplayToggle");
 
@@ -126,8 +182,63 @@ export function keepPinsOnView() {
 
 export function registerPinNote() {
   const Base = CONFIG.Note.objectClass;
+  const PinIcon = definePinIcon();
+
+  game.settings.register(MODULE_ID, "pinScreenSize", {
+    name: "OMC.Settings.PinScreenSize.Name",
+    hint: "OMC.Settings.PinScreenSize.Hint",
+    scope: "client",
+    config: true,
+    type: Number,
+    range: { min: 0, max: 64, step: 2 },
+    default: 24,
+    onChange: () => fitPinsToZoom({ force: true })
+  });
 
   class PinNote extends Base {
+    /** How much smaller than its size the pin is drawn at the current zoom (pinScale). */
+    #fit = 1;
+
+    get fit() {
+      return this.#fit;
+    }
+
+    /** Draw the pin no bigger on screen than the client setting allows. */
+    fitToZoom(zoom = canvas.stage?.scale?.x, cap = screenSize()) {
+      const fit = pinFlags(this) ? pinScale(this.document.iconSize, zoom, cap) : 1;
+      if (fit === this.#fit) return;
+      this.#fit = fit;
+      this.scale.set(fit, fit);
+      // Selecting with a box goes by the size drawn
+      this._updateQuadtree?.();
+    }
+
+    /** @override */
+    get bounds() {
+      if (this.#fit === 1) return super.bounds;
+      const { x, y, iconSize } = this.document;
+      const r = (iconSize * this.#fit) / 2;
+      return new PIXI.Rectangle(x - r, y - r, 2 * r, 2 * r);
+    }
+
+    /** @override */
+    async _draw(options) {
+      await super._draw(options);
+      this.fitToZoom();
+    }
+
+    /** @override */
+    _drawControlIcon() {
+      if (!pinFlags(this)) return super._drawControlIcon();
+      return new PinIcon({ texture: this.document.texture.src, size: this.document.iconSize });
+    }
+
+    /** @override */
+    _applyRenderFlags(flags) {
+      super._applyRenderFlags(flags);
+      if (flags.refreshSize) this.fitToZoom();
+    }
+
     /** @override */
     get isVisible() {
       const flags = pinFlags(this);
@@ -153,8 +264,12 @@ export function registerPinNote() {
     _refreshState() {
       super._refreshState();
       const flags = pinFlags(this);
+      if (!flags || !this.controlIcon) return;
       // The GM sees the pins the players do not see, fainter
-      if (flags && this.controlIcon) this.controlIcon.alpha = flags.visible ? 1 : 0.45;
+      this.controlIcon.alpha = flags.visible ? 1 : 0.45;
+      // Foundry draws an idle border black; a pin's ring stays white until hovered or selected
+      const lit = this.controlled || this.hover || this.layer?.highlightObjects || this.isPreview;
+      if (this.controlIcon instanceof PinIcon && !lit) this.controlIcon.border.tint = 0xffffff;
     }
 
     /** @override */
@@ -192,6 +307,10 @@ export function registerPinNote() {
   // Foundry hides the notes layer on these three occasions; on a map scene the shown pins come back
   Hooks.on("canvasReady", keepPinsOnView);
   Hooks.on("deactivateNotesLayer", keepPinsOnView);
+
+  // Pins keep their size on screen as the canvas zooms
+  Hooks.on("canvasReady", () => fitPinsToZoom({ force: true }));
+  Hooks.on("canvasPan", () => fitPinsToZoom());
   Hooks.on("clientSettingChanged", key => {
     if (key === "core.notesDisplayToggle") keepPinsOnView();
   });
