@@ -3,6 +3,12 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- MIT license, included in both release zips. MapLibre GL JS's own licence now ships beside it in `vendor/`.
+
 ## 0.1.0 - 2026-12-14
 
 Initial import. Needs Foundry VTT 14.

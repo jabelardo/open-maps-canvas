@@ -161,8 +161,8 @@ hiding pins. The map window and the image rendering need a browser and are not c
 
 ### Releasing
 
-1. Put the new version in `module.json` and in `datasets/open-maps-canvas-caracas/module.json`, and add a
-   `## 0.2.0 - <date>` section to `CHANGELOG.md`.
+1. Put the new version in `module.json` and in `datasets/open-maps-canvas-caracas/module.json`, and give
+   `CHANGELOG.md` a `## 0.2.0 - <date>` section (rename `## Unreleased`, if there is one).
 2. Commit, then push the commit and a tag for the version: `git tag v0.2.0 && git push origin master v0.2.0`.
 
 The tag starts the **Release** workflow (`.github/workflows/release.yml`). It runs the lint and the tests, builds
@@ -181,3 +181,8 @@ for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-relea
 
 Map data © OpenStreetMap contributors (ODbL); styles and tiles by OpenFreeMap and OpenMapTiles. The credit is
 drawn in the corner of every scene image. MapLibre GL JS 4.7.1 (BSD-3-Clause) is in `vendor/`.
+
+## License
+
+MIT: see [LICENSE](LICENSE). MapLibre GL JS keeps its own BSD-3-Clause licence, in
+`vendor/maplibre-gl.LICENSE.txt`.

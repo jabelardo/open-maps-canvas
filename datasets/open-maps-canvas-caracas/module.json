@@ -8,6 +8,7 @@
   "manifest": "https://github.com/jabelardo/open-maps-canvas/releases/latest/download/open-maps-canvas-caracas.json",
   "download": "https://github.com/jabelardo/open-maps-canvas/releases/latest/download/open-maps-canvas-caracas.zip",
   "bugs": "https://github.com/jabelardo/open-maps-canvas/issues",
+  "license": "LICENSE",
   "compatibility": { "minimum": "14", "verified": "14" },
   "relationships": {
     "requires": [

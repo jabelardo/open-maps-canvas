@@ -10,6 +10,7 @@
   "readme": "https://github.com/jabelardo/open-maps-canvas/blob/master/README.md",
   "changelog": "https://github.com/jabelardo/open-maps-canvas/blob/master/CHANGELOG.md",
   "bugs": "https://github.com/jabelardo/open-maps-canvas/issues",
+  "license": "LICENSE",
   "compatibility": { "minimum": "14", "verified": "14" },
   "esmodules": ["scripts/main.mjs"],
   "scripts": ["vendor/maplibre-gl.js"],

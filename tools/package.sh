@@ -44,6 +44,7 @@ package() {
     '.version = $version | .manifest = $manifest | .download = $download' \
     "$src/module.json" >"$stage/module.json"
   (cd "$src" && cp -R "$@" "$stage/")
+  cp "$root/LICENSE" "$stage/"
   (cd "$stage" && zip -qrX "$dist/$id.zip" .)
   cp "$stage/module.json" "$dist/$asset"
 }

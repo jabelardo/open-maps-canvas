@@ -1,6 +1,7 @@
 {
   "name": "open-maps-canvas",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Foundry VTT module: real-world map scenes with pin sets.",
   "scripts": {
