@@ -2,7 +2,7 @@
   "id": "open-maps-canvas",
   "title": "Open Maps Canvas",
   "description": "Turn a real-world map view into a 16:9 scene, with sets of map pins that link to scenes and journals.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "authors": [{ "name": "Jose Gutierrez" }],
   "url": "https://github.com/jabelardo/open-maps-canvas",
   "manifest": "https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.json",
