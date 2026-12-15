@@ -19,7 +19,7 @@ https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.js
 
 ## Use
 
-1. Open the **Journal Notes** controls and click **Open Maps Canvas** (GM only).
+1. Open the **Open Maps Canvas** group in the scene controls and click **Open the map window** (GM only).
 2. Move the map. The view is always 16:9: what it shows is what the scene will show.
 3. Pick a pin set (or none) and click **Make a scene**. The image is saved under
    `worlds/<world>/open-maps-canvas/`. Scene size is 1920 × 1080, 2560 × 1440 or 3840 × 2160.
@@ -27,49 +27,62 @@ https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.js
 
 The scene has no grid; its ruler measures in metres or kilometres.
 
+### The scene controls
+
+The module has its own group in the scene controls, for the GM, below Journal Notes:
+
+| Tool                  | What it does                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| **Pins**              | double-click a pin to open it, drag it to move it on the map, Ctrl / ⌘ + click to edit it   |
+| **Show or hide pins** | click a pin, or drag a box around several, to show it to the players or hide it             |
+| **Show hidden pins**  | on: the GM sees the hidden pins on every layer; off: only in this group                     |
+| **Open the map**      | the map window                                                                              |
+| **Redraw the map**    | draws the scene's map again in the style it was made with (the window can change the style) |
+
+Hold **Alt** to see the names of all the pins.
+
 ## Pin sets
 
 A set is a named list of pins attached to one region. A scene is attached to the set chosen when it was made
 and shows the set's pins that fall inside it. Change a pin and every scene of its set follows.
 
 - **Right-click the map** to add a pin; click a pin (or its pencil in the list) to edit it.
-- On a scene, the GM opens the same form with **Ctrl + click** on a pin (**⌘ + click** on a Mac), on the Journal
-  Notes layer or the token layer.
-- Tick **Pins can be dragged** to move pins on the map. On a scene, dragging a pin moves it on the map too.
+- On a scene, the GM opens the same form with **Ctrl + click** on a pin (**⌘ + click** on a Mac), in the module's
+  group or on the token layer.
+- Tick **Pins can be dragged** to move pins on the map. On a scene, dragging a pin with the **Pins** tool moves it
+  on the map too.
 - A pin has a name, a type (its icon), a note for the players, a secret for the GM, a scene and a journal.
-- Edit pins in this form, not in the note's own sheet: the next change to the set overwrites that sheet.
 
 ### Showing pins to the players
 
 Pins start hidden. In the window, the eye beside a pin shows or hides it. To change several at once, tick them
 (the box at the top ticks every pin the search leaves in the list) and use the eye button above the list.
-On a scene, select pins with the Journal Notes tools and use the **Show or hide the selected pins** tool. Both
-buttons turn over each selected pin on its own: the shown ones are hidden and the hidden ones shown.
+On a scene, the **Show or hide pins** tool does the same with a click on a pin or a box around several. Each
+turns over every pin on its own: the shown ones are hidden and the hidden ones shown.
 
-On a map scene, a shown pin is part of the map: the GM and the players see it on every layer, whether or not
-_Toggle Notes Display_ is on. Hidden pins are for GMs and assistant GMs, drawn fainter, where Foundry shows
-notes: on the Journal Notes layer, or on every layer with _Toggle Notes Display_ on. Other notes keep Foundry's
-rule.
+A shown pin is part of the map: the GM and the players see it on every layer. Hidden pins are for GMs and
+assistant GMs, drawn fainter, in the module's group, and on every layer while **Show hidden pins** is on.
 
-Pins have the size Foundry gives a new note. When the world loads, the GM's client brings the pins of every map
-scene up to date.
+Pins are not notes: the module draws them on a canvas layer of its own, from the scene's set, so a change to a set
+shows at once on every client. Pins have the size Foundry gives a new note. The pin notes of scenes made before
+0.3.0 are removed when the GM next loads the world; notes made by hand stay.
 
 ### Pins that are close together
 
 A Foundry note grows with the zoom, so zooming in never separates two notes that overlap. Pins don't: they follow
 the zoom until they are 24 pixels wide on screen, then keep that size, and zooming in pulls a cluster apart the way
 a web map does. The client setting **Largest pin size on screen** changes the size for each person; 0 lets pins
-grow with the map like other notes. A pin is drawn as a disc with a white ring, like the markers in the window.
+grow with the map. A pin is drawn as a disc with a white ring, like the markers in the window.
 
 ### Clicking a pin on a scene
 
-| Who    | Pin                      | Result                                                                   |
-| ------ | ------------------------ | ------------------------------------------------------------------------ |
-| GM     | linked to a scene        | views the scene (Shift: activates it)                                    |
-| GM     | linked to a journal only | opens the journal                                                        |
-| GM     | Alt + double click       | the pin's card: note, secret, scene and journal buttons                  |
-| GM     | Ctrl / ⌘ + click         | the pin form                                                             |
-| Player | visible pin              | the journal if they may read it, otherwise a card with the name and note |
+| Who    | Pin                    | Result                                                                   |
+| ------ | ---------------------- | ------------------------------------------------------------------------ |
+| GM     | double click, scene    | views the pin's scene (Shift: activates it)                              |
+| GM     | double click, no scene | opens the pin's journal, or else its card                                |
+| GM     | Alt + double click     | the pin's card: note, secret, scene and journal buttons                  |
+| GM     | Ctrl / ⌘ + click       | the pin form                                                             |
+| Player | double click           | the journal if they may read it, otherwise a card with the name and note |
 
 Only the GM follows a pin to its scene.
 
@@ -162,9 +175,10 @@ npm run package -- 0.2.0    # the release files of version 0.2.0, in dist/
 
 `biome.json` keeps `vendor/` and the dataset files out of the checks, and declares the Foundry globals, so an
 undeclared name is an error. The unit tests run in Node against a small stand-in for Foundry
-(`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, keeping a scene's pins in step with
-its set, and the pin rules: who sees a pin, what a double click does for the GM and for a player, and showing or
-hiding pins. The map window and the image rendering need a browser and are not covered.
+(`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, where a scene's pins go, the module's
+group in the scene controls, and the pin rules: who sees a pin, what a click and a double click do for the GM and
+for a player, moving pins, and showing or hiding them. The map window, the image rendering and the drawing of the
+pins need a browser and are not covered.
 
 ### Releasing
 
@@ -181,8 +195,7 @@ for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-relea
 ## API
 
 `game.modules.get("open-maps-canvas").api`: `open()`, `pinSets`, `createMapScene(options)`,
-`regenerateScene(scene, changes)`, `syncScenePins(scene)`, `syncScenesOfSet(setId)`,
-`toggleSelectedPinsVisible()`.
+`regenerateScene(scene, changes)`. The pins of the scene on the canvas are `canvas.openMapsCanvas.markers`.
 
 ## Credits
 

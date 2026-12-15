@@ -1,8 +1,8 @@
-// Renders a map view to an image in the browser, makes a 16:9 scene of it and keeps the scene's pins
-// (Note documents) in step with its pin set.
-import { BASE_HEIGHT, BASE_WIDTH, iconPath, MODULE_ID } from "./constants.mjs";
-import { contains, metresPerPixel, project } from "./geo.mjs";
-import { getSet, getSets, slugify } from "./pin-sets.mjs";
+// Renders a map view to an image in the browser and makes a 16:9 scene of it. The scene's pins are drawn by the
+// module's canvas layer (pin-layer.mjs), from the set the scene is attached to.
+import { BASE_HEIGHT, BASE_WIDTH, MODULE_ID } from "./constants.mjs";
+import { metresPerPixel } from "./geo.mjs";
+import { slugify } from "./pin-sets.mjs";
 
 const FilePickerImpl = () => foundry.applications.apps.FilePicker.implementation;
 
@@ -149,7 +149,6 @@ export async function createMapScene({ name, setId, styleKey, style, center, zoo
   } catch (err) {
     console.warn(`${MODULE_ID} | no thumbnail`, err);
   }
-  await syncScenePins(scene);
   return scene;
 }
 
@@ -167,107 +166,5 @@ export async function regenerateScene(scene, changes = {}) {
   const src = await uploadImage(blob, scene.name);
   await setBackground(scene, src);
   await scene.update({ [`flags.${MODULE_ID}.bounds`]: bounds, [`flags.${MODULE_ID}.view`]: view });
-  await syncScenePins(scene);
   return scene;
-}
-
-/* -------------------------------------------- */
-/*  Pins                                        */
-/* -------------------------------------------- */
-
-function journalIds(uuid) {
-  if (!uuid) return { entryId: null, pageId: null };
-  let doc = null;
-  try {
-    doc = fromUuidSync(uuid);
-  } catch {
-    /* not in this world */
-  }
-  if (!(doc instanceof foundry.abstract.Document) || doc.pack) return { entryId: null, pageId: null };
-  if (doc.documentName === "JournalEntryPage") return { entryId: doc.parent.id, pageId: doc.id };
-  if (doc.documentName === "JournalEntry") return { entryId: doc.id, pageId: null };
-  return { entryId: null, pageId: null };
-}
-
-/** Where a pin goes on a scene, in canvas pixels. */
-export function pinPosition(scene, lat, lng) {
-  const { bounds } = scene.flags[MODULE_ID];
-  const d = scene.dimensions ?? {};
-  const p = project(bounds, scene.width, scene.height, lat, lng);
-  return { x: Math.round((d.sceneX ?? 0) + p.x), y: Math.round((d.sceneY ?? 0) + p.y) };
-}
-
-// The sizes Foundry gives a new note, so pins match the notes made by hand
-const ICON_SIZE = 40;
-const FONT_SIZE = 32;
-
-function noteData(scene, set, pin) {
-  return {
-    ...pinPosition(scene, pin.lat, pin.lng),
-    ...journalIds(pin.journalUuid),
-    text: pin.label,
-    global: true,
-    iconSize: ICON_SIZE,
-    fontSize: FONT_SIZE,
-    textAnchor: CONST.TEXT_ANCHOR_POINTS.BOTTOM,
-    texture: { src: iconPath(pin.type) },
-    // What players may read of a pin; the GM's side (the secret, the scene) is read from the set
-    flags: { [MODULE_ID]: { pinId: pin.id, setId: set.id, visible: pin.visible, note: pin.visible ? pin.note : "" } }
-  };
-}
-
-/** Whether a document already holds every value of the data. */
-function holds(target, data) {
-  return Object.entries(data).every(([key, value]) =>
-    value !== null && typeof value === "object" ? holds(target?.[key], value) : target?.[key] === value
-  );
-}
-
-/**
- * Bring a scene's pins up to date with its set: one Note for each pin inside the scene's edges.
- * Notes made by hand are left alone.
- */
-export async function syncScenePins(scene) {
-  if (!game.user.isGM) return;
-  const flags = scene.flags?.[MODULE_ID];
-  if (!flags?.bounds) return;
-  const set = flags.setId ? getSet(flags.setId) : null;
-  const wanted = new Map();
-  for (const pin of set?.pins ?? []) {
-    if (contains(flags.bounds, pin.lat, pin.lng)) wanted.set(pin.id, pin);
-  }
-
-  const toDelete = [],
-    toUpdate = [],
-    toCreate = [];
-  const present = new Set();
-  for (const note of scene.notes) {
-    const pinId = note.flags?.[MODULE_ID]?.pinId;
-    if (!pinId) continue;
-    const pin = wanted.get(pinId);
-    if (!pin || present.has(pinId)) {
-      toDelete.push(note.id);
-      continue;
-    }
-    present.add(pinId);
-    const data = noteData(scene, set, pin);
-    if (!holds(note, data)) toUpdate.push({ _id: note.id, ...data });
-  }
-  for (const [id, pin] of wanted) if (!present.has(id)) toCreate.push(noteData(scene, set, pin));
-
-  const options = { [MODULE_ID]: { sync: true } };
-  if (toDelete.length) await scene.deleteEmbeddedDocuments("Note", toDelete, options);
-  if (toUpdate.length) await scene.updateEmbeddedDocuments("Note", toUpdate, options);
-  if (toCreate.length) await scene.createEmbeddedDocuments("Note", toCreate, options);
-}
-
-/** Bring up to date every scene attached to a set, or with null every map scene. */
-export async function syncScenesOfSet(setId = null) {
-  if (!game.user.isGM) return;
-  const known = getSets();
-  for (const scene of game.scenes) {
-    const id = scene.flags?.[MODULE_ID]?.setId;
-    if (!id) continue;
-    if (setId === null || id === setId || !(id in known)) await syncScenePins(scene);
-  }
 }

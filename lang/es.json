@@ -9,6 +9,13 @@
     "Save": "Guardar",
     "Delete": "Borrar",
     "Cancel": "Cancelar",
+    "Controls": {
+      "Pins": "Pines: doble clic en un pin para abrirlo, arrástralo para moverlo en el mapa, Ctrl (⌘ en un Mac) + clic para editarlo. Mantén Alt para ver todos los nombres.",
+      "Visibility": "Mostrar u ocultar pines: haz clic en un pin, o arrastra un recuadro alrededor de varios, para darle la vuelta a cada uno ante los jugadores",
+      "ShowHidden": "Mostrar los pines ocultos en todas las capas (para el director; los jugadores nunca los ven)",
+      "OpenMap": "Abrir la ventana del mapa",
+      "Redraw": "Redibujar el mapa de esta escena"
+    },
     "Set": {
       "Label": "Conjunto de pines",
       "New": "Nuevo conjunto de pines",
@@ -91,7 +98,8 @@
       "Label": "Redibujar esta escena",
       "Hint": "Dibuja de nuevo el mapa de la escena del lienzo, con el estilo elegido aquí",
       "NotOurs": "La escena del lienzo no la hizo Open Maps Canvas.",
-      "Confirm": "¿Dibujar de nuevo el mapa de «{name}» con el estilo «{style}»?"
+      "Confirm": "¿Dibujar de nuevo el mapa de «{name}» con el estilo «{style}»?",
+      "ConfirmSame": "¿Dibujar de nuevo el mapa de «{name}», con el estilo con que se hizo?"
     },
     "Settings": {
       "SceneSize": {
@@ -104,7 +112,7 @@
       },
       "PinScreenSize": {
         "Name": "Tamaño máximo de los pines en pantalla",
-        "Hint": "En una escena de mapa, los pines dejan de crecer a partir de estos píxeles al acercar la vista, así que al acercarte se separan los pines que están juntos, como en un mapa web. Con 0 crecen con el mapa como las demás notas. Solo afecta a este ordenador."
+        "Hint": "En una escena de mapa, los pines dejan de crecer a partir de estos píxeles al acercar la vista, así que al acercarte se separan los pines que están juntos, como en un mapa web. Con 0 crecen con el mapa. Solo afecta a este ordenador."
       }
     },
     "Visibility": {
@@ -113,7 +121,6 @@
       "SelectAll": "Seleccionar todos los pines de la lista",
       "Count": "{count} de {total} seleccionados",
       "PickFirst": "Primero marca los pines en la lista.",
-      "SelectFirst": "Primero selecciona pines en la escena (arrastra un recuadro con las herramientas de notas).",
       "ToggleSelected": "Mostrar u ocultar los pines seleccionados: cada pin visible se oculta a los jugadores y cada pin oculto se muestra",
       "Toggled": "{shown} pines mostrados a los jugadores, {hidden} ocultos."
     }

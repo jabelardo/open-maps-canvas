@@ -9,6 +9,13 @@
     "Save": "Save",
     "Delete": "Delete",
     "Cancel": "Cancel",
+    "Controls": {
+      "Pins": "Pins: double-click a pin to open it, drag it to move it on the map, Ctrl (⌘ on a Mac) + click to edit it. Hold Alt to see every name.",
+      "Visibility": "Show or hide pins: click a pin, or drag a box around several, to turn each one over for the players",
+      "ShowHidden": "Show the hidden pins on every layer (for the GM; players never see them)",
+      "OpenMap": "Open the map window",
+      "Redraw": "Redraw this scene's map"
+    },
     "Set": {
       "Label": "Pin set",
       "New": "New pin set",
@@ -91,7 +98,8 @@
       "Label": "Redraw this scene",
       "Hint": "Draw again the map of the scene on the canvas, in the style chosen here",
       "NotOurs": "The scene on the canvas was not made by Open Maps Canvas.",
-      "Confirm": "Draw the map of «{name}» again in the style «{style}»?"
+      "Confirm": "Draw the map of «{name}» again in the style «{style}»?",
+      "ConfirmSame": "Draw the map of «{name}» again, in the style it was made with?"
     },
     "Settings": {
       "SceneSize": {
@@ -104,7 +112,7 @@
       },
       "PinScreenSize": {
         "Name": "Largest pin size on screen",
-        "Hint": "On a map scene, pins stop growing at this many pixels as you zoom in, so zooming in pulls pins that are close together apart, as on a web map. 0 lets them grow with the map like other notes. Applies only on this computer."
+        "Hint": "On a map scene, pins stop growing at this many pixels as you zoom in, so zooming in pulls pins that are close together apart, as on a web map. 0 lets them grow with the map. Applies only on this computer."
       }
     },
     "Visibility": {
@@ -113,7 +121,6 @@
       "SelectAll": "Select every pin in the list",
       "Count": "{count} of {total} selected",
       "PickFirst": "Tick the pins in the list first.",
-      "SelectFirst": "Select pins on the scene first (drag a box around them with the Journal Notes tools).",
       "ToggleSelected": "Show or hide the selected pins: each shown pin is hidden from the players, each hidden pin is shown",
       "Toggled": "{shown} pins shown to the players, {hidden} hidden."
     }

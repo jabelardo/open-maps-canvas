@@ -3,6 +3,22 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- The module has its own group in the scene controls, for the GM, instead of two tools in Journal Notes. Its tools:
+  **Pins** (open, move and edit pins), **Show or hide pins** (a click on a pin or a box around several), **Show
+  hidden pins** (on every layer), **Open the map** and **Redraw the map**.
+- Pins are no longer Note documents: the module draws them on a canvas layer of its own, from the scene's pin set.
+  A change to a set shows at once for everyone, with no notes to write. Hold Alt to see every pin's name.
+- The pin notes of scenes made by earlier versions are removed when the GM loads the world. Notes made by hand stay.
+
+### Removed
+
+- `syncScenePins`, `syncScenesOfSet` and `toggleSelectedPinsVisible` from the API: there are no pin notes to keep
+  in step.
+
 ## 0.2.0 - 2026-12-15
 
 ### Added

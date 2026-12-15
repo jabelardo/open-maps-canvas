@@ -9,57 +9,43 @@ beforeAll(async () => {
   hooks = Object.fromEntries([...Hooks.once.mock.calls, ...Hooks.on.mock.calls]);
 });
 
-function controls() {
-  const notes = { name: "notes", tools: { select: { name: "select" }, journal: { name: "journal" } } };
-  hooks.getSceneControlButtons({ notes });
-  return Object.keys(notes.tools);
-}
-
-describe("the Journal Notes controls", () => {
-  it("get the map window and one tool to show or hide the selected pins", () => {
-    expect(controls()).toEqual(["select", "journal", "openMapsCanvas", "omcTogglePins"]);
-  });
-
-  it("are left alone for players", () => {
-    game.user.isGM = false;
-    expect(controls()).toEqual(["select", "journal"]);
-  });
-});
-
 describe("init", () => {
-  it("registers the settings and the API", () => {
+  it("registers the settings, the API and the module's layer, with its own group in the scene controls", () => {
     const module = {};
     game.modules = new Map([[MODULE_ID, module]]);
     hooks.init();
     expect(game.settings.get(MODULE_ID, "sceneSize")).toBe("3840x2160");
     expect(game.settings.get(MODULE_ID, "pinSets")).toEqual({});
-    expect(Object.keys(module.api)).toEqual(
-      expect.arrayContaining(["open", "pinSets", "toggleSelectedPinsVisible", "createMapScene", "syncScenePins"])
-    );
-    expect(CONFIG.Note.objectClass.name).toBe("PinNote");
+    expect(Object.keys(module.api)).toEqual(["open", "pinSets", "createMapScene", "regenerateScene"]);
+    const { layerClass, group } = CONFIG.Canvas.layers.openMapsCanvas;
+    expect(group).toBe("interface");
+    expect(layerClass.prepareSceneControls()).toMatchObject({ name: "openMapsCanvas", layer: "openMapsCanvas" });
+  });
+
+  it("adds no tool to the Journal Notes controls", () => {
+    expect(hooks.getSceneControlButtons).toBeUndefined();
   });
 });
 
 describe("ready", () => {
-  function mapScene() {
-    return { flags: { [MODULE_ID]: { setId: "gone", bounds: { west: 0, south: 0, east: 1, north: 1 } } }, notes: [] };
+  function sceneWithPinNote() {
+    return {
+      notes: [{ id: "n", flags: { [MODULE_ID]: { pinId: "p", setId: "caracas" } } }],
+      deleteEmbeddedDocuments: vi.fn(async () => {})
+    };
   }
 
-  it("has the active GM bring every map scene up to date", async () => {
-    const scene = mapScene();
-    scene.notes = [{ id: "n", flags: { [MODULE_ID]: { pinId: "p", setId: "gone" } } }];
-    scene.deleteEmbeddedDocuments = vi.fn(async () => {});
+  it("has the active GM remove the pin notes of earlier versions", async () => {
+    const scene = sceneWithPinNote();
     game.scenes = [scene];
     game.users = { activeGM: { isSelf: true } };
-    game.settings.register(MODULE_ID, "pinSets", { default: {} });
+    vi.spyOn(console, "info").mockImplementation(() => {});
     hooks.ready();
-    await vi.waitFor(() => expect(scene.deleteEmbeddedDocuments).toHaveBeenCalled());
+    await vi.waitFor(() => expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith("Note", ["n"]));
   });
 
   it("leaves it to the active GM when there are several", async () => {
-    const scene = mapScene();
-    scene.notes = [{ id: "n", flags: { [MODULE_ID]: { pinId: "p", setId: "gone" } } }];
-    scene.deleteEmbeddedDocuments = vi.fn(async () => {});
+    const scene = sceneWithPinNote();
     game.scenes = [scene];
     game.users = { activeGM: { isSelf: false } };
     hooks.ready();

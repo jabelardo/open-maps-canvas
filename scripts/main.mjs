@@ -1,8 +1,8 @@
 import { loc, MODULE_ID, SIZES } from "./constants.mjs";
 import { MapDialog } from "./map-dialog.mjs";
-import { registerPinNote, toggleSelectedPinsVisible } from "./pin-note.mjs";
+import { registerPinLayer, removeOldPinNotes } from "./pin-layer.mjs";
 import * as pinSets from "./pin-sets.mjs";
-import { createMapScene, regenerateScene, syncScenePins, syncScenesOfSet } from "./scene-builder.mjs";
+import { createMapScene, regenerateScene } from "./scene-builder.mjs";
 
 Hooks.once("init", () => {
   pinSets.registerPinSetSetting();
@@ -26,35 +26,22 @@ Hooks.once("init", () => {
   });
   game.settings.register(MODULE_ID, "lastView", { scope: "client", config: false, type: Object, default: {} });
 
-  registerPinNote();
+  registerPinLayer();
 
   game.modules.get(MODULE_ID).api = {
     open: () => MapDialog.open(),
     pinSets,
-    toggleSelectedPinsVisible,
     createMapScene,
-    regenerateScene,
-    syncScenePins,
-    syncScenesOfSet
+    regenerateScene
   };
 });
 
-// One sync at a time
-let syncing = Promise.resolve();
-function queueSync(setId) {
-  syncing = syncing.then(() => syncScenesOfSet(setId)).catch(err => console.error(err));
-  return syncing;
-}
-
-// The GM who changed a set brings its scenes' pins up to date
-Hooks.on(`${MODULE_ID}.setChanged`, setId => {
-  if (game.user.isGM) queueSync(setId);
-});
-
-// Scenes made by an earlier version get the pins of this one (their size, icons, links); only notes that differ
-// are written
+// Before 0.3.0 the pins were Note documents; the active GM removes them, the module's layer draws the pins now
 Hooks.once("ready", () => {
-  if (game.users?.activeGM?.isSelf) queueSync(null);
+  if (!game.users?.activeGM?.isSelf) return;
+  removeOldPinNotes()
+    .then(count => count && console.info(`${MODULE_ID} | ${count} pin notes of an earlier version removed`))
+    .catch(err => console.error(err));
 });
 
 // An adventure imported from a dataset module brings the module's pin sets with it: its scenes get their pins and
@@ -72,28 +59,4 @@ Hooks.on("importAdventure", async adventure => {
       ui.notifications.error(err.message);
     }
   }
-});
-
-Hooks.on("getSceneControlButtons", controls => {
-  if (!game.user.isGM) return;
-  const notes = controls.notes;
-  if (!notes?.tools) return;
-  notes.tools.openMapsCanvas = {
-    name: "openMapsCanvas",
-    title: "OMC.Title",
-    icon: "fa-solid fa-map-location-dot",
-    order: Object.keys(notes.tools).length + 1,
-    button: true,
-    visible: true,
-    onChange: () => MapDialog.open()
-  };
-  notes.tools.omcTogglePins = {
-    name: "omcTogglePins",
-    title: "OMC.Visibility.ToggleSelected",
-    icon: "fa-solid fa-eye-slash",
-    order: notes.tools.openMapsCanvas.order + 1,
-    button: true,
-    visible: true,
-    onChange: () => toggleSelectedPinsVisible()
-  };
 });

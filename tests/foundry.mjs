@@ -3,39 +3,15 @@ import { vi } from "vitest";
 
 export const MODULE_ID = "open-maps-canvas";
 
-/** A PIXI.Graphics that records what is drawn. */
-function graphics() {
-  const g = { calls: [], tint: 0, alpha: 0.4 };
-  for (const m of ["clear", "lineStyle", "beginFill", "drawCircle", "endFill"]) {
-    g[m] = (...args) => {
-      g.calls.push([m, ...args]);
-      return g;
-    };
-  }
-  return g;
-}
-
-/** Foundry's ControlIcon, as far as the pins' icon builds on it. */
-class ControlIcon {
-  constructor({ texture, size = 40 } = {}) {
-    this.texture = texture;
-    this.size = size;
-    this.alpha = 1;
-    this.bg = graphics();
-    this.border = graphics();
-    this.icon = {
-      position: {
-        set(x, y) {
-          Object.assign(this, { x, y });
-        }
-      }
-    };
+/** The canvas classes the pin layer builds on; the tests only need them to exist. */
+class InteractionLayer {
+  static get layerOptions() {
+    return { name: "", zIndex: 0 };
   }
 
-  _refresh() {
-    this.coreRefreshed = true;
-  }
+  active = false;
 }
+class Container {}
 
 export function installFoundry({ isGM = true } = {}) {
   const stored = new Map();
@@ -43,9 +19,15 @@ export function installFoundry({ isGM = true } = {}) {
 
   class ApplicationV2 {}
   globalThis.foundry = {
-    canvas: { containers: { ControlIcon } },
+    canvas: {
+      layers: { InteractionLayer },
+      containers: { PreciseText: class PreciseText {} },
+      interaction: { MouseInteractionManager: class MouseInteractionManager {} },
+      loadTexture: vi.fn(async () => null)
+    },
     utils: {
       deepClone: value => structuredClone(value),
+      mergeObject: (target, source) => ({ ...target, ...source }),
       randomID: () => Math.random().toString(36).slice(2, 18),
       getRoute: path => `/${path}`,
       saveDataToFile: vi.fn()
@@ -61,6 +43,7 @@ export function installFoundry({ isGM = true } = {}) {
   };
 
   globalThis.game = {
+    activeTool: "select",
     user: { id: "gm-user", isGM },
     settings: {
       register: (mod, key, config) => defaults.set(`${mod}.${key}`, config.default),
@@ -80,21 +63,10 @@ export function installFoundry({ isGM = true } = {}) {
 
   globalThis.Hooks = { on: vi.fn(), once: vi.fn(), callAll: vi.fn(), call: vi.fn(() => true) };
   globalThis.CONST = { GRID_TYPES: { GRIDLESS: 0 }, TEXT_ANCHOR_POINTS: { BOTTOM: 1 } };
-  globalThis.CONFIG = { Note: { objectClass: class {} } };
+  globalThis.CONFIG = { Canvas: { layers: {} } };
   globalThis.ui = { notifications: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } };
-  globalThis.canvas = { notes: { controlled: [] }, stage: { scale: { x: 1 } } };
-  globalThis.PIXI = {
-    Rectangle: class Rectangle {
-      constructor(x, y, width, height) {
-        Object.assign(this, { x, y, width, height });
-      }
-    },
-    Circle: class Circle {
-      constructor(x, y, radius) {
-        Object.assign(this, { x, y, radius });
-      }
-    }
-  };
+  globalThis.canvas = { stage: { scale: { x: 1 } }, tokens: { active: false }, scene: null };
+  globalThis.PIXI = { Container };
   globalThis.fromUuid = vi.fn(async () => null);
   globalThis.fromUuidSync = vi.fn(() => null);
 }
