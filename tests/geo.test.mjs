@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundsOf, contains, metresPerPixel, project, unproject } from "../scripts/geo.mjs";
+import { boundsOf, contains, metresPerPixel, project, unproject, zoomForWidth } from "../scripts/geo.mjs";
 
 const CARACAS = { west: -67.0, south: 10.4, east: -66.8, north: 10.55 };
 
@@ -84,5 +84,13 @@ describe("boundsOf", () => {
     const b = boundsOf([{ lat: 10.5, lng: -66.9 }]);
     expect(b.east - b.west).toBeCloseTo(0.004);
     expect(b.north - b.south).toBeCloseTo(0.004);
+  });
+});
+
+describe("zoomForWidth", () => {
+  it("gives a window half as wide one zoom level less, and back", () => {
+    expect(zoomForWidth(15, 1920, 960)).toBeCloseTo(14, 9);
+    expect(zoomForWidth(14, 960, 1920)).toBeCloseTo(15, 9);
+    expect(zoomForWidth(zoomForWidth(13.37, 1920, 1234), 1234, 1920)).toBeCloseTo(13.37, 9);
   });
 });

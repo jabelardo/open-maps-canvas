@@ -35,6 +35,14 @@ export function contains(bounds, lat, lng) {
   return lng >= bounds.west && lng <= bounds.east && lat >= bounds.south && lat <= bounds.north;
 }
 
+/**
+ * The zoom at which a map `toWidth` CSS pixels wide shows what one `fromWidth` wide shows at `zoom`. A scene keeps
+ * the zoom of a 1920 px wide page, whatever the width of the window that made it.
+ */
+export function zoomForWidth(zoom, fromWidth, toWidth) {
+  return zoom + Math.log2(toWidth / fromWidth);
+}
+
 /** Ground metres covered by one pixel at the middle latitude of the bounds. */
 export function metresPerPixel(bounds, width) {
   const midLat = (bounds.north + bounds.south) / 2;

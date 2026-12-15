@@ -29,7 +29,7 @@ Hooks.once("init", () => {
   registerPinLayer();
 
   game.modules.get(MODULE_ID).api = {
-    open: () => MapDialog.open(),
+    open: options => MapDialog.open(options),
     pinSets,
     createMapScene,
     regenerateScene

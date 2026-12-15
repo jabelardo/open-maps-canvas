@@ -16,6 +16,7 @@ class Container {}
 export function installFoundry({ isGM = true } = {}) {
   const stored = new Map();
   const defaults = new Map();
+  const registered = new Map();
 
   class ApplicationV2 {}
   globalThis.foundry = {
@@ -45,8 +46,15 @@ export function installFoundry({ isGM = true } = {}) {
   globalThis.game = {
     activeTool: "select",
     user: { id: "gm-user", isGM },
+    userId: "gm-user",
+    // The world's data, as Foundry has it during init, before game.user
+    data: { users: [{ _id: "gm-user", role: isGM ? 4 : 1 }] },
     settings: {
-      register: (mod, key, config) => defaults.set(`${mod}.${key}`, config.default),
+      settings: registered,
+      register: (mod, key, config) => {
+        registered.set(`${mod}.${key}`, config);
+        defaults.set(`${mod}.${key}`, config.default);
+      },
       get: (mod, key) => {
         const k = `${mod}.${key}`;
         return stored.has(k) ? structuredClone(stored.get(k)) : defaults.get(k);
@@ -62,7 +70,11 @@ export function installFoundry({ isGM = true } = {}) {
   };
 
   globalThis.Hooks = { on: vi.fn(), once: vi.fn(), callAll: vi.fn(), call: vi.fn(() => true) };
-  globalThis.CONST = { GRID_TYPES: { GRIDLESS: 0 }, TEXT_ANCHOR_POINTS: { BOTTOM: 1 } };
+  globalThis.CONST = {
+    GRID_TYPES: { GRIDLESS: 0 },
+    TEXT_ANCHOR_POINTS: { BOTTOM: 1 },
+    USER_ROLES: { PLAYER: 1, TRUSTED: 2, ASSISTANT: 3, GAMEMASTER: 4 }
+  };
   globalThis.CONFIG = { Canvas: { layers: {} } };
   globalThis.ui = { notifications: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } };
   globalThis.canvas = { stage: { scale: { x: 1 } }, tokens: { active: false }, scene: null };

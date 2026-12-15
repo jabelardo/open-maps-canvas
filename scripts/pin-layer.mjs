@@ -1,13 +1,14 @@
 // The pins of a map scene, drawn by the module on a canvas layer of its own from the scene's pin set: they are not
 // Note documents. Players see the pins shown to them, on every layer. The GM sees the hidden ones too, fainter, on
-// the module's layer, and on every layer while «Show hidden pins» is on. The layer has its own group in the scene
-// controls, with the module's tools.
-import { esc, iconPath, loc, MODULE_ID } from "./constants.mjs";
+// the module's layer, and on every layer while the client setting «Show hidden pins on every layer» is on. Resting
+// the pointer on a pin shows its card (pin-tooltip.mjs). The layer has its own group in the scene controls, with the
+// module's tools.
+import { esc, iconPath, isMapScene, loc, MODULE_ID } from "./constants.mjs";
 import { contains, project, unproject } from "./geo.mjs";
 import { MapDialog } from "./map-dialog.mjs";
 import { editPin } from "./pin-editor.mjs";
 import { getSet, saveSet, togglePinsVisible } from "./pin-sets.mjs";
-import { regenerateScene } from "./scene-builder.mjs";
+import { hoverPin, leavePin, pinTooltipData, pinTooltipHtml } from "./pin-tooltip.mjs";
 
 /** The layer's name (canvas.openMapsCanvas), which is also the name of its group in the scene controls. */
 export const LAYER = "openMapsCanvas";
@@ -27,10 +28,6 @@ const RING = 0xffffff;
 /* -------------------------------------------- */
 /*  Where and to whom                           */
 /* -------------------------------------------- */
-
-export function isMapScene(scene) {
-  return !!scene?.flags?.[MODULE_ID]?.bounds;
-}
 
 /** Where a point of the map is on a scene, in canvas pixels. */
 export function pinPosition(scene, lat, lng) {
@@ -171,6 +168,13 @@ export async function showCard({ pin }) {
   if (action === "journal") return openJournal(journal);
 }
 
+/** The card shown while the pointer rests on a pin: what the user may know of it, and what a double click does. */
+export async function pinTooltip({ pin }) {
+  const isGM = game.user.isGM;
+  const [scene, journal] = await Promise.all([isGM ? resolve(pin.sceneUuid) : null, resolve(pin.journalUuid)]);
+  return pinTooltipHtml(pinTooltipData(pin, { isGM, scene, journal: mayRead(journal) ? journal : null }));
+}
+
 /**
  * A double click on a pin. A player reads its journal, or its card. The GM follows it to its scene (Shift: activates
  * the scene), or else to its journal; Alt opens the card instead.
@@ -215,33 +219,17 @@ export async function movePin(scene, { setId, pin }, x, y) {
   return saveSet(set);
 }
 
-/** Draw the map of the scene on the canvas again, from the view it was made of. */
-export async function redrawCurrentScene() {
-  const scene = globalThis.canvas?.scene;
-  if (!scene?.flags?.[MODULE_ID]?.view) return ui.notifications.warn(loc("Regenerate.NotOurs"));
-  const ok = await foundry.applications.api.DialogV2.confirm({
-    window: { title: loc("Regenerate.Label") },
-    content: `<p>${esc(loc("Regenerate.ConfirmSame", { name: scene.name }))}</p>`,
-    rejectClose: false
-  });
-  if (!ok) return;
-  ui.notifications.info(loc("Generate.Working"));
-  try {
-    await regenerateScene(scene);
-    ui.notifications.info(loc("Generate.Done", { name: scene.name }));
-  } catch (err) {
-    console.error(err);
-    ui.notifications.error(loc("Generate.Failed", { error: err.message }));
-  }
-}
-
 /* -------------------------------------------- */
 /*  The group in the scene controls             */
 /* -------------------------------------------- */
 
-/** The module's group of tools, for the GM. */
+/**
+ * The module's group of tools, for the GM. Foundry asks for it again whenever a scene is drawn, so the window of the
+ * scene's map is offered only on a scene the module made.
+ */
 export function sceneControls() {
   if (!game.user.isGM) return null;
+  const scene = globalThis.canvas?.scene;
   return {
     name: LAYER,
     order: 9,
@@ -266,30 +254,22 @@ export function sceneControls() {
         title: "OMC.Controls.Visibility",
         icon: "fa-solid fa-eye-slash"
       },
-      showHidden: {
-        name: "showHidden",
+      sceneMap: {
+        name: "sceneMap",
         order: 3,
-        title: "OMC.Controls.ShowHidden",
-        icon: "fa-solid fa-ghost",
-        toggle: true,
-        active: !!game.settings.get(MODULE_ID, "showHiddenPins"),
-        onChange: (_event, active) => game.settings.set(MODULE_ID, "showHiddenPins", !!active)
-      },
-      openMap: {
-        name: "openMap",
-        order: 4,
-        title: "OMC.Controls.OpenMap",
+        title: "OMC.Controls.SceneMap",
         icon: "fa-solid fa-map",
         button: true,
-        onChange: () => MapDialog.open()
+        visible: isMapScene(scene),
+        onChange: () => MapDialog.open({ scene: globalThis.canvas?.scene })
       },
-      redraw: {
-        name: "redraw",
-        order: 5,
-        title: "OMC.Controls.Redraw",
-        icon: "fa-solid fa-arrows-rotate",
+      newMap: {
+        name: "newMap",
+        order: 4,
+        title: "OMC.Controls.NewMap",
+        icon: "fa-solid fa-square-plus",
         button: true,
-        onChange: () => redrawCurrentScene()
+        onChange: () => MapDialog.open()
       }
     }
   };
@@ -354,11 +334,18 @@ export function defineLayer() {
           hoverOut: () => this.#setHover(false),
           clickLeft: event => this.#onClick(event),
           clickLeft2: event => this.#onDoubleClick(event),
+          dragLeftStart: () => leavePin(this),
           dragLeftMove: event => this.#onDragMove(event),
           dragLeftDrop: event => this.#onDrop(event),
           dragLeftCancel: () => this.position.set(this.entry.x, this.entry.y)
         }
       ).activate();
+    }
+
+    /** @override */
+    destroy(options) {
+      leavePin(this);
+      super.destroy(options);
     }
 
     async draw() {
@@ -395,6 +382,9 @@ export function defineLayer() {
       // Hovered, the pin and its name come above its neighbours
       this.zIndex = hover ? 1 : 0;
       this.refresh();
+      if (!hover) return leavePin(this);
+      // The card goes under the pin and its name, or above them near the bottom of the screen
+      hoverPin(this, { bounds: () => this.getBounds(), content: () => pinTooltip(this.entry) });
     }
 
     #onClick(event) {
@@ -449,6 +439,7 @@ export function defineLayer() {
 
     /** @override */
     async _tearDown(options) {
+      leavePin();
       this.markers = [];
       this.#pins = null;
       return super._tearDown(options);
@@ -550,6 +541,12 @@ export function defineLayer() {
 
 const layer = () => globalThis.canvas?.[LAYER];
 
+/** Whether the user is a GM (an assistant GM or more), during init: game.user is made later, from the world's data. */
+function gmAtInit() {
+  const role = game.data?.users?.find(u => u._id === game.userId)?.role ?? 0;
+  return role >= (CONST.USER_ROLES?.ASSISTANT ?? 3);
+}
+
 /** Register the layer, its settings and the hooks that keep the pins in step with their sets. */
 export function registerPinLayer() {
   game.settings.register(MODULE_ID, "pinScreenSize", {
@@ -562,9 +559,12 @@ export function registerPinLayer() {
     default: 24,
     onChange: () => layer()?.fitToZoom({ force: true })
   });
+  // Offered in the settings to GMs only: players never see hidden pins
   game.settings.register(MODULE_ID, "showHiddenPins", {
+    name: "OMC.Settings.ShowHiddenPins.Name",
+    hint: "OMC.Settings.ShowHiddenPins.Hint",
     scope: "client",
-    config: false,
+    config: gmAtInit(),
     type: Boolean,
     default: true,
     onChange: () => layer()?.refreshPins()
@@ -572,8 +572,11 @@ export function registerPinLayer() {
 
   CONFIG.Canvas.layers[LAYER] = { layerClass: defineLayer(), group: "interface" };
 
-  // Pins keep their size on screen as the canvas zooms
-  Hooks.on("canvasPan", () => layer()?.fitToZoom());
+  // Pins keep their size on screen as the canvas zooms; a pin's card would be left behind, so it goes
+  Hooks.on("canvasPan", () => {
+    leavePin();
+    layer()?.fitToZoom();
+  });
 
   // Pins answer the mouse on the module's layer, and on the Tokens layer's select tool. Looked at again whenever
   // the layer or the tool may have changed: the scene controls say nothing when a scene opens on the same tool.

@@ -1,6 +1,7 @@
 {
   "OMC": {
     "Title": "Open Maps Canvas",
+    "SceneTitle": "Open Maps Canvas: {name}",
     "Style": "Estilo del mapa",
     "StyleCustom": "Estilo propio",
     "Size": "Tamaño de la escena",
@@ -12,9 +13,8 @@
     "Controls": {
       "Pins": "Pines: doble clic en un pin para abrirlo, arrástralo para moverlo en el mapa, Ctrl (⌘ en un Mac) + clic para editarlo. Mantén Alt para ver todos los nombres.",
       "Visibility": "Mostrar u ocultar pines: haz clic en un pin, o arrastra un recuadro alrededor de varios, para darle la vuelta a cada uno ante los jugadores",
-      "ShowHidden": "Mostrar los pines ocultos en todas las capas (para el director; los jugadores nunca los ven)",
-      "OpenMap": "Abrir la ventana del mapa",
-      "Redraw": "Redibujar el mapa de esta escena"
+      "SceneMap": "El mapa de esta escena: la ventana del mapa con la vista, el estilo, el tamaño y el conjunto de pines con que se hizo la escena, para cambiarlos y dibujarla de nuevo",
+      "NewMap": "Nueva escena de mapa: la ventana del mapa, para crear una escena nueva"
     },
     "Set": {
       "Label": "Conjunto de pines",
@@ -74,6 +74,13 @@
       "Activate": "Activar la escena",
       "View": "Ver la escena"
     },
+    "Tooltip": {
+      "Hidden": "oculto a los jugadores",
+      "OpenScene": "Doble clic para ver la escena, Mayús + doble clic para activarla.",
+      "OpenJournal": "Doble clic para abrir el diario.",
+      "OpenCard": "Doble clic para abrir la nota en una ventana.",
+      "Edit": "Ctrl (⌘ en un Mac) + clic para editar el pin."
+    },
     "Import": {
       "NoModules": "Ningún módulo activo ofrece conjuntos de pines.",
       "Dataset": "Conjunto de pines",
@@ -92,14 +99,14 @@
       "NoSet": "Sin pines: no hay conjunto elegido.",
       "Working": "Dibujando el mapa…",
       "Done": "La escena «{name}» está lista.",
-      "Failed": "No se pudo dibujar el mapa: {error}"
+      "Failed": "No se pudo dibujar el mapa: {error}",
+      "New": "Crear una escena nueva"
     },
-    "Regenerate": {
-      "Label": "Redibujar esta escena",
-      "Hint": "Dibuja de nuevo el mapa de la escena del lienzo, con el estilo elegido aquí",
-      "NotOurs": "La escena del lienzo no la hizo Open Maps Canvas.",
-      "Confirm": "¿Dibujar de nuevo el mapa de «{name}» con el estilo «{style}»?",
-      "ConfirmSame": "¿Dibujar de nuevo el mapa de «{name}», con el estilo con que se hizo?"
+    "Update": {
+      "Label": "Actualizar la escena",
+      "Hint": "Dibuja de nuevo el mapa de esta escena con lo que muestra la ventana: vista, estilo, tamaño y conjunto de pines",
+      "Confirm": "¿Dibujar de nuevo el mapa de «{name}» con la vista, el estilo y el tamaño que muestra la ventana? Los pines siguen al mapa; las fichas, los muros, los dibujos y lo demás se quedan donde están en el lienzo.",
+      "Gone": "La escena ya no existe."
     },
     "Settings": {
       "SceneSize": {
@@ -113,6 +120,10 @@
       "PinScreenSize": {
         "Name": "Tamaño máximo de los pines en pantalla",
         "Hint": "En una escena de mapa, los pines dejan de crecer a partir de estos píxeles al acercar la vista, así que al acercarte se separan los pines que están juntos, como en un mapa web. Con 0 crecen con el mapa. Solo afecta a este ordenador."
+      },
+      "ShowHiddenPins": {
+        "Name": "Mostrar los pines ocultos en todas las capas",
+        "Hint": "Para el DJ: los pines ocultos se dibujan más tenues en todas las capas, no solo con los controles de Open Maps Canvas. Los jugadores nunca los ven. Solo afecta a este ordenador."
       }
     },
     "Visibility": {

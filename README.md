@@ -19,25 +19,30 @@ https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.js
 
 ## Use
 
-1. Open the **Open Maps Canvas** group in the scene controls and click **Open the map window** (GM only).
-2. Move the map. The view is always 16:9: what it shows is what the scene will show.
+1. Open the **Open Maps Canvas** group in the scene controls and click **New map scene** (GM only).
+2. Move the map. The view is always 16:9: what it shows is what the scene will show. A larger window shows the
+   same map larger, not more of it.
 3. Pick a pin set (or none) and click **Make a scene**. The image is saved under
    `worlds/<world>/open-maps-canvas/`. Scene size is 1920 × 1080, 2560 × 1440 or 3840 × 2160.
-4. **Redraw this scene** draws the scene on the canvas again in the style chosen in the window.
 
-The scene has no grid; its ruler measures in metres or kilometres.
+On a map scene, **This scene's map** opens the window with the view, style, size and pin set the scene was made
+with. Change any of them and click **Update the scene** to draw it again: the pins follow the map, and tokens,
+walls, drawings and the rest stay where they are on the canvas. With nothing changed, it draws the map again
+from the latest map data. **Make a new scene** makes another scene of what the window shows.
+
+The scene has no grid; its ruler measures in metres or kilometres. When an update changes the scale, the grid keeps
+its type and size and its distance follows.
 
 ### The scene controls
 
 The module has its own group in the scene controls, for the GM, below Journal Notes:
 
-| Tool                  | What it does                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------- |
-| **Pins**              | double-click a pin to open it, drag it to move it on the map, Ctrl / ⌘ + click to edit it   |
-| **Show or hide pins** | click a pin, or drag a box around several, to show it to the players or hide it             |
-| **Show hidden pins**  | on: the GM sees the hidden pins on every layer; off: only in this group                     |
-| **Open the map**      | the map window                                                                              |
-| **Redraw the map**    | draws the scene's map again in the style it was made with (the window can change the style) |
+| Tool                  | What it does                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| **Pins**              | double-click a pin to open it, drag it to move it on the map, Ctrl / ⌘ + click to edit it |
+| **Show or hide pins** | click a pin, or drag a box around several, to show it to the players or hide it           |
+| **This scene's map**  | the map window with how the scene was made, to change it and draw it again; on map scenes |
+| **New map scene**     | the map window, to make a new scene                                                       |
 
 Hold **Alt** to see the names of all the pins.
 
@@ -61,7 +66,8 @@ On a scene, the **Show or hide pins** tool does the same with a click on a pin o
 turns over every pin on its own: the shown ones are hidden and the hidden ones shown.
 
 A shown pin is part of the map: the GM and the players see it on every layer. Hidden pins are for GMs and
-assistant GMs, drawn fainter, in the module's group, and on every layer while **Show hidden pins** is on.
+assistant GMs, drawn fainter, in the module's group, and on every layer while the client setting **Show hidden pins
+on every layer** is on, as it is at first.
 
 Pins are not notes: the module draws them on a canvas layer of its own, from the scene's set, so a change to a set
 shows at once on every client. Pins have the size Foundry gives a new note. The pin notes of scenes made before
@@ -74,7 +80,11 @@ the zoom until they are 24 pixels wide on screen, then keep that size, and zoomi
 a web map does. The client setting **Largest pin size on screen** changes the size for each person; 0 lets pins
 grow with the map. A pin is drawn as a disc with a white ring, like the markers in the window.
 
-### Clicking a pin on a scene
+### Pins on a scene
+
+Rest the pointer on a pin, in the module's group or on the Tokens layer, to see its card: its name, type and note,
+and what a double click does. The GM's card also says whether the pin is hidden from the players, and shows its
+secret and its scene. A journal is named only to those who may read it.
 
 | Who    | Pin                    | Result                                                                   |
 | ------ | ---------------------- | ------------------------------------------------------------------------ |
@@ -176,9 +186,10 @@ npm run package -- 0.2.0    # the release files of version 0.2.0, in dist/
 `biome.json` keeps `vendor/` and the dataset files out of the checks, and declares the Foundry globals, so an
 undeclared name is an error. The unit tests run in Node against a small stand-in for Foundry
 (`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, where a scene's pins go, the module's
-group in the scene controls, and the pin rules: who sees a pin, what a click and a double click do for the GM and
-for a player, moving pins, and showing or hiding them. The map window, the image rendering and the drawing of the
-pins need a browser and are not covered.
+group in the scene controls, and the pin rules: who sees a pin, what its card tells each user and where the card goes,
+what a click and a double click do for the GM and for a player, moving pins, and showing or hiding them; also the
+grid of a scene drawn again. The map window, the image rendering and the drawing of the pins need a browser and are
+not covered.
 
 ### Releasing
 
@@ -194,8 +205,10 @@ for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-relea
 
 ## API
 
-`game.modules.get("open-maps-canvas").api`: `open()`, `pinSets`, `createMapScene(options)`,
-`regenerateScene(scene, changes)`. The pins of the scene on the canvas are `canvas.openMapsCanvas.markers`.
+`game.modules.get("open-maps-canvas").api`: `open()` (or `open({ scene })` for a map scene), `pinSets`,
+`createMapScene(options)`, `regenerateScene(scene, changes)`. The changes may give another `styleKey` and `style`,
+`center`, `zoom` (that of a 1920 px wide page), `width` and `height`, and `setId`. The pins of the scene on the
+canvas are `canvas.openMapsCanvas.markers`.
 
 ## Credits
 

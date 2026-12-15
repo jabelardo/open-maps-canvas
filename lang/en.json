@@ -1,6 +1,7 @@
 {
   "OMC": {
     "Title": "Open Maps Canvas",
+    "SceneTitle": "Open Maps Canvas: {name}",
     "Style": "Map style",
     "StyleCustom": "Custom style",
     "Size": "Scene size",
@@ -12,9 +13,8 @@
     "Controls": {
       "Pins": "Pins: double-click a pin to open it, drag it to move it on the map, Ctrl (⌘ on a Mac) + click to edit it. Hold Alt to see every name.",
       "Visibility": "Show or hide pins: click a pin, or drag a box around several, to turn each one over for the players",
-      "ShowHidden": "Show the hidden pins on every layer (for the GM; players never see them)",
-      "OpenMap": "Open the map window",
-      "Redraw": "Redraw this scene's map"
+      "SceneMap": "This scene's map: the map window with the view, style, size and pin set the scene was made with, to change them and draw the scene again",
+      "NewMap": "New map scene: the map window, to make a new scene"
     },
     "Set": {
       "Label": "Pin set",
@@ -74,6 +74,13 @@
       "Activate": "Activate the scene",
       "View": "View the scene"
     },
+    "Tooltip": {
+      "Hidden": "hidden from the players",
+      "OpenScene": "Double-click to view the scene, Shift + double-click to activate it.",
+      "OpenJournal": "Double-click to open the journal.",
+      "OpenCard": "Double-click to open the note in a window.",
+      "Edit": "Ctrl (⌘ on a Mac) + click to edit the pin."
+    },
     "Import": {
       "NoModules": "No active module offers pin sets.",
       "Dataset": "Pin set",
@@ -92,14 +99,14 @@
       "NoSet": "Without pins: no set is chosen.",
       "Working": "Drawing the map…",
       "Done": "The scene «{name}» is ready.",
-      "Failed": "The map could not be drawn: {error}"
+      "Failed": "The map could not be drawn: {error}",
+      "New": "Make a new scene"
     },
-    "Regenerate": {
-      "Label": "Redraw this scene",
-      "Hint": "Draw again the map of the scene on the canvas, in the style chosen here",
-      "NotOurs": "The scene on the canvas was not made by Open Maps Canvas.",
-      "Confirm": "Draw the map of «{name}» again in the style «{style}»?",
-      "ConfirmSame": "Draw the map of «{name}» again, in the style it was made with?"
+    "Update": {
+      "Label": "Update the scene",
+      "Hint": "Draw this scene's map again from what the window shows: view, style, size and pin set",
+      "Confirm": "Draw the map of «{name}» again from the view, style and size the window shows? The pins follow the map; tokens, walls, drawings and the rest stay where they are on the canvas.",
+      "Gone": "The scene is no longer there."
     },
     "Settings": {
       "SceneSize": {
@@ -113,6 +120,10 @@
       "PinScreenSize": {
         "Name": "Largest pin size on screen",
         "Hint": "On a map scene, pins stop growing at this many pixels as you zoom in, so zooming in pulls pins that are close together apart, as on a web map. 0 lets them grow with the map. Applies only on this computer."
+      },
+      "ShowHiddenPins": {
+        "Name": "Show hidden pins on every layer",
+        "Hint": "For the GM: hidden pins are drawn fainter on every layer, not only with the Open Maps Canvas controls. Players never see them. Applies only on this computer."
       }
     },
     "Visibility": {

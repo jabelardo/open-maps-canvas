@@ -1,12 +1,19 @@
 // The map window: a 16:9 view of the map (what it shows is what the scene will show), the pin sets and their pins.
-import { BASE_WIDTH, esc, iconPath, loc, MODULE_ID, SIZES, STYLES } from "./constants.mjs";
+// Opened for a new scene, it is where the last new map was left. Opened for a map scene, it shows that scene's map as
+// it was made (view, style, size and pin set), and can draw the scene again with what was changed.
+import { BASE_WIDTH, esc, iconPath, isMapScene, loc, MODULE_ID, SIZES, STYLES } from "./constants.mjs";
+import { zoomForWidth } from "./geo.mjs";
 import { editPin } from "./pin-editor.mjs";
 import * as sets from "./pin-sets.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
-const DEFAULT_VIEW = { center: [-66.9036, 10.4806], zoom: 11, styleKey: "liberty", setId: null };
+/**
+ * Where the window starts the first time. A view's zoom is the zoom of the 1920 px wide page a scene is drawn from, so
+ * the window shows the same page at any size: a larger window shows the same map larger, not more of it.
+ */
+const DEFAULT_VIEW = { center: [-66.9036, 10.4806], pageZoom: 12, styleKey: "liberty", setId: null };
 
 function styleUrl(key) {
   if (key === "custom") return game.settings.get(MODULE_ID, "customStyle") || STYLES.liberty.url;
@@ -33,7 +40,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       togglePin: MapDialog.#onTogglePin,
       togglePins: MapDialog.#onTogglePins,
       generate: MapDialog.#onGenerate,
-      regenerate: MapDialog.#onRegenerate
+      updateScene: MapDialog.#onUpdateScene
     }
   };
 
@@ -41,13 +48,33 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static #instance = null;
 
-  static open() {
+  /**
+   * Open the window, for a new scene or, given a map scene, for that scene. Opened again for what it shows already,
+   * it comes to the front as it is.
+   * @param {object} [options]
+   * @param {Scene|null} [options.scene]  a scene the module made, or a dataset module brought
+   */
+  static open({ scene = null } = {}) {
     if (!game.user.isGM) return;
     MapDialog.#instance ??= new MapDialog();
-    MapDialog.#instance.render({ force: true });
-    return MapDialog.#instance;
+    const dialog = MapDialog.#instance;
+    const sceneId = isMapScene(scene) ? scene.id : null;
+    if (dialog.rendered && sceneId === dialog.#sceneId) {
+      if (dialog.minimized) dialog.maximize();
+      dialog.bringToFront();
+      return dialog;
+    }
+    dialog.#show(sceneId);
+    dialog.render({ force: true, window: { title: dialog.title } });
+    return dialog;
   }
 
+  /** The scene whose map the window shows, or null for a new scene. */
+  #sceneId = null;
+  /** The size of the scene's image, as a key of SIZES, while the window shows a scene. */
+  #size = null;
+  /** The edges of a scene that has no view (one from a dataset module), to fit once the window has its width. */
+  #pending = null;
   #map = null;
   #markers = new Map();
   #observer = null;
@@ -58,9 +85,62 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /* -------------------------------------------- */
 
+  /** The scene whose map the window shows, while it is still there. */
+  get scene() {
+    return (this.#sceneId && game.scenes.get(this.#sceneId)) || null;
+  }
+
+  /** @override */
+  get title() {
+    const scene = this.scene;
+    return scene ? loc("SceneTitle", { name: scene.name }) : super.title;
+  }
+
+  /** Show a scene's map, or the last new map without one. What the window showed for a new scene is kept first. */
+  #show(sceneId) {
+    if (this.rendered && !this.#sceneId) this.#saveView();
+    if (sceneId || this.#sceneId) {
+      this.#view = null;
+      this.#size = null;
+      this.#pending = null;
+      this.#selected.clear();
+    }
+    this.#sceneId = sceneId;
+  }
+
+  /** What the map shows: centre, zoom of the page, style and set. A scene's comes from how it was made. */
   get view() {
-    this.#view ??= { ...DEFAULT_VIEW, ...(game.settings.get(MODULE_ID, "lastView") ?? {}) };
+    if (this.#view) return this.#view;
+    const saved = game.settings.get(MODULE_ID, "lastView") ?? {};
+    // Before 0.3.0 the window kept the zoom of its own map instead, which is near enough to start from
+    const { zoom, ...rest } = saved;
+    const last = { ...DEFAULT_VIEW, ...rest, pageZoom: saved.pageZoom ?? zoom ?? DEFAULT_VIEW.pageZoom };
+    const flags = this.scene?.flags?.[MODULE_ID];
+    if (!flags) {
+      this.#view = last;
+      return this.#view;
+    }
+    const made = flags.view;
+    const hasView = Array.isArray(made?.center) && Number.isFinite(made?.zoom);
+    this.#view = {
+      center: hasView ? made.center : last.center,
+      pageZoom: hasView ? made.zoom : last.pageZoom,
+      styleKey: made?.styleKey ?? last.styleKey,
+      setId: flags.setId ?? null
+    };
+    // A scene from a dataset module may have only its edges
+    if (!hasView) this.#pending = flags.bounds;
     return this.#view;
+  }
+
+  /** The size of the scene to draw: the scene's own, or for a new scene the world's setting. */
+  get size() {
+    const fallback = game.settings.get(MODULE_ID, "sceneSize");
+    const scene = this.scene;
+    if (!scene) return fallback;
+    const own = `${scene.width}x${scene.height}`;
+    this.#size ??= own in SIZES ? own : fallback;
+    return this.#size;
   }
 
   get set() {
@@ -74,9 +154,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (custom) styles.push({ key: "custom", label: loc("StyleCustom") });
     if (!styles.some(s => s.key === this.view.styleKey)) this.view.styleKey = "liberty";
     for (const s of styles) s.selected = s.key === this.view.styleKey;
-    const size = game.settings.get(MODULE_ID, "sceneSize");
+    const size = this.size;
     const sizes = Object.keys(SIZES).map(key => ({ key, label: key.replace("x", " × "), selected: key === size }));
-    return { styles, sizes };
+    return { styles, sizes, scene: this.scene?.name ?? null };
   }
 
   /** @override */
@@ -98,7 +178,12 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       const width = Math.floor(Math.min(w, (h * 16) / 9));
       holder.style.width = `${width}px`;
       holder.style.height = `${Math.floor((width * 9) / 16)}px`;
-      this.#map?.resize();
+      if (!this.#map) return;
+      // A resize is not a move of the map: the window shows the same page, larger or smaller
+      const { center, pageZoom } = this.view;
+      this.#map.resize();
+      Object.assign(this.view, { center, pageZoom });
+      this.#place();
     };
     fitMap();
     this.#observer = new ResizeObserver(fitMap);
@@ -108,7 +193,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       container: holder,
       style: styleUrl(this.view.styleKey),
       center: this.view.center,
-      zoom: this.view.zoom,
+      zoom: this.#windowZoom(),
+      // The window resizes the map itself, keeping the page it shows
+      trackResize: false,
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false
@@ -120,6 +207,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#map.on("moveend", () => this.#onMove());
     this.#map.on("contextmenu", event => this.#editPin(null, event.lngLat));
     this.#map.on("error", event => console.warn(`${MODULE_ID} |`, event.error ?? event));
+    this.#place();
     this.#onMove();
 
     root.querySelector("select[name=set]").addEventListener("change", event => {
@@ -133,7 +221,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#map.setStyle(styleUrl(this.view.styleKey));
     });
     root.querySelector("select[name=size]").addEventListener("change", event => {
-      game.settings.set(MODULE_ID, "sceneSize", event.target.value);
+      // A scene's size changes when it is drawn again; for new scenes it is the world's setting
+      if (this.#sceneId) this.#size = event.target.value;
+      else game.settings.set(MODULE_ID, "sceneSize", event.target.value);
     });
     root.querySelector(".omc-search").addEventListener("input", () => this.#filterList());
     root.querySelector(".omc-pins").addEventListener("change", event => {
@@ -171,7 +261,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** @override */
   _onClose(options) {
     super._onClose?.(options);
-    this.#saveView();
+    // A scene keeps its own view; the next new map starts where the last one was left
+    if (!this.#sceneId) this.#saveView();
     this.#destroyMap();
     if (this.#hook !== null) Hooks.off(`${MODULE_ID}.setChanged`, this.#hook);
     this.#hook = null;
@@ -186,21 +277,44 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#map = null;
   }
 
+  /** The width of the map in the window, in CSS pixels; 0 before the window has its size. */
+  #width() {
+    return this.element?.querySelector(".omc-map")?.clientWidth ?? 0;
+  }
+
+  /** The zoom of the window's map that shows the view's page. */
+  #windowZoom() {
+    const width = this.#width();
+    return width ? zoomForWidth(this.view.pageZoom, BASE_WIDTH, width) : this.view.pageZoom;
+  }
+
+  /** Show the view's page in the window, once the window has its width; a scene with only its edges, those. */
+  #place() {
+    if (!this.#map || !this.#width()) return;
+    const bounds = this.#pending;
+    this.#pending = null;
+    if (!bounds) return this.#map.jumpTo({ center: this.view.center, zoom: this.#windowZoom() });
+    this.#map.fitBounds(
+      [
+        [bounds.west, bounds.south],
+        [bounds.east, bounds.north]
+      ],
+      { animate: false, padding: 0 }
+    );
+  }
+
   #saveView() {
-    if (this.#map) {
-      const c = this.#map.getCenter();
-      this.view.center = [c.lng, c.lat];
-      this.view.zoom = this.#map.getZoom();
-    }
+    if (this.#map) this.#onMove();
     game.settings.set(MODULE_ID, "lastView", { ...this.view });
   }
 
   #onMove() {
     const c = this.#map.getCenter();
+    const width = this.#width();
     this.view.center = [c.lng, c.lat];
-    this.view.zoom = this.#map.getZoom();
-    const el = this.element.querySelector(".omc-coords");
-    if (el) el.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · z${this.view.zoom.toFixed(2)}`;
+    if (width) this.view.pageZoom = zoomForWidth(this.#map.getZoom(), width, BASE_WIDTH);
+    const el = this.element?.querySelector(".omc-coords");
+    if (el) el.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · z${this.view.pageZoom.toFixed(2)}`;
   }
 
   /* -------------------------------------------- */
@@ -484,14 +598,13 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** The view as a 1920 px wide page: the same edges as the window shows, whatever the window's size. */
   #exportView() {
-    const holder = this.element.querySelector(".omc-map");
     const c = this.#map.getCenter();
-    const [width, height] = SIZES[game.settings.get(MODULE_ID, "sceneSize")] ?? SIZES["3840x2160"];
+    const [width, height] = SIZES[this.size] ?? SIZES["3840x2160"];
     return {
       styleKey: this.view.styleKey,
       style: styleUrl(this.view.styleKey),
       center: [c.lng, c.lat],
-      zoom: this.#map.getZoom() + Math.log2(BASE_WIDTH / holder.clientWidth),
+      zoom: zoomForWidth(this.#map.getZoom(), this.#width(), BASE_WIDTH),
       width,
       height
     };
@@ -534,17 +647,22 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (scene) ui.notifications.info(loc("Generate.Done", { name: scene.name }));
   }
 
-  static async #onRegenerate() {
-    const scene = canvas.scene;
-    if (!scene?.flags?.[MODULE_ID]?.view) return ui.notifications.warn(loc("Regenerate.NotOurs"));
+  /** Draw the scene the window shows again, from what the window shows: view, style, size and pin set. */
+  static async #onUpdateScene() {
+    const scene = this.scene;
+    if (!scene) return ui.notifications.warn(loc("Update.Gone"));
+    const set = this.set;
     const ok = await DialogV2.confirm({
-      window: { title: loc("Regenerate.Label") },
-      content: `<p>${esc(loc("Regenerate.Confirm", { name: scene.name, style: this.view.styleKey }))}</p>`,
+      window: { title: loc("Update.Label") },
+      content: `<p>${esc(loc("Update.Confirm", { name: scene.name }))}</p>
+        <p class="hint">${esc(set ? loc("Generate.WithSet", { name: set.name }) : loc("Generate.NoSet"))}</p>`,
       rejectClose: false
     });
     if (!ok) return;
-    const changes = { styleKey: this.view.styleKey, style: styleUrl(this.view.styleKey) };
-    const done = await this.#run(loc("Generate.Working"), () => regenerateScene(scene, changes));
+    const view = this.#exportView();
+    const done = await this.#run(loc("Generate.Working"), () =>
+      regenerateScene(scene, { setId: set?.id ?? null, ...view })
+    );
     if (done) ui.notifications.info(loc("Generate.Done", { name: scene.name }));
   }
 }

@@ -113,13 +113,13 @@ async function uploadImage(blob, name) {
 /*  Scenes                                      */
 /* -------------------------------------------- */
 
-function gridFor(bounds, width) {
-  // No grid; the ruler measures in metres or kilometres
-  const metres = metresPerPixel(bounds, width) * 100;
+/** No grid; the ruler measures in metres or kilometres, `size` pixels being one grid unit. */
+export function gridFor(bounds, width, size = 100) {
+  const metres = metresPerPixel(bounds, width) * size;
   const km = metres >= 1000;
   return {
     type: CONST.GRID_TYPES.GRIDLESS,
-    size: 100,
+    size,
     distance: Number((km ? metres / 1000 : metres).toPrecision(4)),
     units: km ? "km" : "m"
   };
@@ -143,13 +143,17 @@ export async function createMapScene({ name, setId, styleKey, style, center, zoo
     flags: { [MODULE_ID]: { setId: setId ?? null, bounds, view: { styleKey, style, center, zoom, width, height } } }
   });
   await setBackground(scene, src);
+  await refreshThumbnail(scene);
+  return scene;
+}
+
+async function refreshThumbnail(scene) {
   try {
     const { thumb } = await scene.createThumbnail();
     if (thumb) await scene.update({ thumb });
   } catch (err) {
     console.warn(`${MODULE_ID} | no thumbnail`, err);
   }
-  return scene;
 }
 
 /** The background belongs to the scene's first Level, not to the scene; Scene.create drops one given there. */
@@ -157,14 +161,47 @@ async function setBackground(scene, src) {
   return scene.updateEmbeddedDocuments("Level", [{ _id: scene.firstLevel.id, background: { src, color: "#dddddd" } }]);
 }
 
-/** Draw a scene's map again from the view it was made of (after a change of style or of map data). */
-export async function regenerateScene(scene, changes = {}) {
+/**
+ * Draw a scene's map again, from the view it was made of with the changes given: another style, centre, zoom or size;
+ * none after a change of the map data. A scene brought by a dataset module may have no view: then the changes must
+ * give all of it. `setId` attaches the scene to another pin set, or to none with null. Tokens, walls, drawings and
+ * the rest stay where they are on the canvas. The grid keeps its type and size, and its distance follows the new
+ * scale; it is left alone when the scale is the same.
+ * @param {Scene} scene
+ * @param {object} [changes]  {setId, styleKey, style, center, zoom, width, height}
+ * @returns {Promise<Scene>}
+ */
+export async function regenerateScene(scene, { setId, ...changes } = {}) {
   const flags = scene.flags?.[MODULE_ID];
-  if (!flags?.view) throw new Error("This scene was not made by Open Maps Canvas.");
-  const view = { ...flags.view, ...changes };
+  if (!flags?.bounds && !flags?.view) throw new Error("This scene was not made by Open Maps Canvas.");
+  const view = { width: scene.width, height: scene.height, ...flags.view, ...changes };
+  if (!view.style || !view.center || !Number.isFinite(view.zoom)) {
+    throw new Error("The scene has no map view to draw again: open it in the map window.");
+  }
   const { blob, bounds } = await renderMapImage(view);
   const src = await uploadImage(blob, scene.name);
   await setBackground(scene, src);
-  await scene.update({ [`flags.${MODULE_ID}.bounds`]: bounds, [`flags.${MODULE_ID}.view`]: view });
+
+  const update = {
+    width: view.width,
+    height: view.height,
+    [`flags.${MODULE_ID}.bounds`]: bounds,
+    [`flags.${MODULE_ID}.view`]: view
+  };
+  if (setId !== undefined) update[`flags.${MODULE_ID}.setId`] = setId ?? null;
+  if (scaleChanged(flags.bounds, scene.width, bounds, view.width)) {
+    const grid = gridFor(bounds, view.width, scene.grid?.size ?? 100);
+    update["grid.distance"] = grid.distance;
+    update["grid.units"] = grid.units;
+  }
+  await scene.update(update);
+  await refreshThumbnail(scene);
   return scene;
+}
+
+/** Whether a pixel of the new image covers more or less ground than one of the old. */
+export function scaleChanged(oldBounds, oldWidth, bounds, width) {
+  if (!oldBounds || !oldWidth) return true;
+  const ratio = metresPerPixel(bounds, width) / metresPerPixel(oldBounds, oldWidth);
+  return Math.abs(ratio - 1) > 1e-6;
 }

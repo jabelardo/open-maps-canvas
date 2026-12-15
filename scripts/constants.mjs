@@ -14,6 +14,11 @@ export const PIN_TYPES = [
   "airport"
 ];
 
+/** Whether the module made a scene, or a dataset module brought it: it is a map whose edges are known. */
+export function isMapScene(scene) {
+  return !!scene?.flags?.[MODULE_ID]?.bounds;
+}
+
 export function iconPath(type) {
   return `modules/${MODULE_ID}/assets/pins/${PIN_TYPES.includes(type) ? type : "generic"}.svg`;
 }

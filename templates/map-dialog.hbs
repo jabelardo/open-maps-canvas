@@ -40,8 +40,12 @@
         </select>
       </label>
       <span class="omc-coords"></span>
-      <button type="button" data-action="regenerate" data-tooltip="OMC.Regenerate.Hint"><i class="fa-solid fa-rotate"></i> {{localize "OMC.Regenerate.Label"}}</button>
+      {{#if scene}}
+      <button type="button" data-action="generate"><i class="fa-solid fa-square-plus"></i> {{localize "OMC.Generate.New"}}</button>
+      <button type="button" data-action="updateScene" class="omc-primary" data-tooltip="OMC.Update.Hint"><i class="fa-solid fa-rotate"></i> {{localize "OMC.Update.Label"}}</button>
+      {{else}}
       <button type="button" data-action="generate" class="omc-primary"><i class="fa-solid fa-map"></i> {{localize "OMC.Generate.Label"}}</button>
+      {{/if}}
     </div>
     <div class="omc-stage"><div class="omc-map"></div></div>
   </section>

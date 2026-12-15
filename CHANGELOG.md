@@ -5,17 +5,32 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- Resting the pointer on a pin shows its card: name, type and note, and what a double click does. The GM's card also
+  says whether the pin is hidden and shows its secret and its scene. A journal is named only to those who may read
+  it.
+- **This scene's map**, on a map scene, opens the map window with the view, style, size and pin set the scene was
+  made with. **Update the scene** draws it again with what was changed; when the scale changes, the grid's distance
+  follows.
+- `open({ scene })` in the API opens the window for a map scene.
+
 ### Changed
 
 - The module has its own group in the scene controls, for the GM, instead of two tools in Journal Notes. Its tools:
-  **Pins** (open, move and edit pins), **Show or hide pins** (a click on a pin or a box around several), **Show
-  hidden pins** (on every layer), **Open the map** and **Redraw the map**.
+  **Pins** (open, move and edit pins), **Show or hide pins** (a click on a pin or a box around several), **This
+  scene's map** and **New map scene**.
 - Pins are no longer Note documents: the module draws them on a canvas layer of its own, from the scene's pin set.
   A change to a set shows at once for everyone, with no notes to write. Hold Alt to see every pin's name.
 - The pin notes of scenes made by earlier versions are removed when the GM loads the world. Notes made by hand stay.
+- The map window keeps the zoom of the page a scene is drawn from: a larger window shows the same map larger, not
+  more of it.
+- **Show hidden pins on every layer** is a client setting, offered to GMs in the module's settings.
+- `regenerateScene(scene, changes)` also takes a new centre, zoom, size and `setId`.
 
 ### Removed
 
+- **Redraw this scene** in the map window: **Update the scene** does it for the scene the window shows.
 - `syncScenePins`, `syncScenesOfSet` and `toggleSelectedPinsVisible` from the API: there are no pin notes to keep
   in step.
 

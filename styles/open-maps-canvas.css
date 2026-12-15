@@ -200,3 +200,92 @@
   opacity: 1;
   color: #66bb6a;
 }
+
+/*
+ * The card of a pin, shown while the pointer rests on it (scripts/pin-tooltip.mjs). It is Foundry's own tooltip,
+ * dark in every theme; Foundry's styles sit in a lower cascade layer, so plain selectors are enough.
+ */
+#tooltip.omc-tooltip {
+  width: 320px;
+  max-width: 320px;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+}
+#tooltip.omc-tooltip header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+#tooltip.omc-tooltip .omc-tooltip-glyph {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #5a5a5a;
+  border: 2px solid #fff;
+}
+#tooltip.omc-tooltip .omc-tooltip-glyph img {
+  width: 16px;
+  height: 16px;
+  border: 0;
+}
+#tooltip.omc-tooltip .omc-tooltip-title {
+  min-width: 0;
+}
+#tooltip.omc-tooltip h4 {
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: var(--font-size-16, 16px);
+  font-weight: bold;
+  line-height: 1.2;
+  color: inherit;
+}
+#tooltip.omc-tooltip .omc-tooltip-subtitle {
+  margin-top: 2px;
+  font-size: var(--font-size-12, 12px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+#tooltip.omc-tooltip .omc-tooltip-hidden {
+  color: #ffb74d;
+}
+/* A long note stops at a fade; the double click opens all of it. The padding keeps short text clear of the fade. */
+#tooltip.omc-tooltip .omc-tooltip-body {
+  max-height: 260px;
+  overflow: hidden;
+  padding: 8px 12px 14px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
+}
+#tooltip.omc-tooltip .omc-tooltip-body p {
+  margin: 0 0 6px;
+}
+#tooltip.omc-tooltip .omc-tooltip-body p:last-child {
+  margin-bottom: 0;
+}
+#tooltip.omc-tooltip .omc-muted {
+  opacity: 0.7;
+  font-style: italic;
+}
+#tooltip.omc-tooltip .omc-secret {
+  border-left: 3px solid #e57373;
+  padding-left: 8px;
+}
+#tooltip.omc-tooltip .omc-tooltip-link i {
+  width: 1.25em;
+  opacity: 0.8;
+}
+#tooltip.omc-tooltip footer {
+  padding: 6px 12px;
+  font-size: var(--font-size-12, 12px);
+  opacity: 0.75;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}

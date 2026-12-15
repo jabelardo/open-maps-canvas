@@ -13,7 +13,7 @@ import {
   pinScale,
   pinsInRect,
   pinsInteractive,
-  redrawCurrentScene,
+  pinTooltip,
   registerPinLayer,
   removeOldPinNotes,
   sceneControls,
@@ -21,8 +21,7 @@ import {
   togglePins
 } from "../scripts/pin-layer.mjs";
 import { getSet, registerPinSetSetting, saveSet } from "../scripts/pin-sets.mjs";
-import { regenerateScene } from "../scripts/scene-builder.mjs";
-import { MODULE_ID, pin } from "./foundry.mjs";
+import { installFoundry, MODULE_ID, pin } from "./foundry.mjs";
 
 // No map is drawn and no window opened in these tests
 vi.mock("../scripts/scene-builder.mjs", () => ({ createMapScene: vi.fn(), regenerateScene: vi.fn(async () => {}) }));
@@ -42,7 +41,12 @@ function mapScene({ setId = "caracas", offset = [0, 0], view = {} } = {}) {
 }
 
 const placeScene = { view: vi.fn(), activate: vi.fn(), name: "La plaza (escena)" };
-const journal = { documentName: "JournalEntry", sheet: { render: vi.fn() }, testUserPermission: () => true };
+const journal = {
+  documentName: "JournalEntry",
+  name: "Diario de la plaza",
+  sheet: { render: vi.fn() },
+  testUserPermission: () => true
+};
 const DialogV2 = () => foundry.applications.api.DialogV2;
 const entryOf = id => ({ setId: "caracas", pin: getSet("caracas").pins.find(p => p.id === id) });
 const visible = id => getSet("caracas").pins.find(p => p.id === id).visible;
@@ -288,24 +292,46 @@ describe("movePin", () => {
   });
 });
 
-describe("redrawing the scene on the canvas", () => {
-  beforeEach(() => regenerateScene.mockClear());
-
-  it("is refused for a scene the module did not make", async () => {
-    canvas.scene = { name: "Plain", flags: {} };
-    await redrawCurrentScene();
-    expect(ui.notifications.warn).toHaveBeenCalledWith("OMC.Regenerate.NotOurs");
-    expect(regenerateScene).not.toHaveBeenCalled();
+describe("the card shown while the pointer rests on a pin", () => {
+  it("tells the GM the note, the secret, the scene and what a double click and Ctrl + click do", async () => {
+    const html = await pinTooltip(entryOf("plaza"));
+    expect(html).toContain("La plaza Bolívar");
+    expect(html).toContain("El centro.");
+    expect(html).toContain("Aquí hay algo.");
+    expect(html).toContain(placeScene.name);
+    expect(html).toContain("OMC.Tooltip.OpenScene");
+    expect(html).toContain("OMC.Tooltip.Edit");
+    expect(html).not.toContain("OMC.Tooltip.Hidden");
   });
 
-  it("asks first, and keeps the scene's style", async () => {
-    canvas.scene = mapScene({ view: { styleKey: "dark" } });
-    DialogV2().confirm.mockResolvedValueOnce(false);
-    await redrawCurrentScene();
-    expect(regenerateScene).not.toHaveBeenCalled();
-    DialogV2().confirm.mockResolvedValueOnce(true);
-    await redrawCurrentScene();
-    expect(regenerateScene).toHaveBeenCalledWith(canvas.scene);
+  it("tells the GM that a pin is hidden from the players", async () => {
+    expect(await pinTooltip(entryOf("bare"))).toContain("OMC.Tooltip.Hidden");
+  });
+
+  it("names the journal a double click opens", async () => {
+    const html = await pinTooltip(entryOf("journal-only"));
+    expect(html).toContain("Diario de la plaza");
+    expect(html).toContain("OMC.Tooltip.OpenJournal");
+  });
+
+  it("tells a player only the name, the type and the note", async () => {
+    game.user.isGM = false;
+    const html = await pinTooltip(entryOf("plaza"));
+    expect(html).toContain("La plaza Bolívar");
+    expect(html).toContain("El centro.");
+    expect(html).not.toContain("Aquí hay algo.");
+    expect(html).not.toContain(placeScene.name);
+    expect(html).not.toContain("OMC.Tooltip.Edit");
+    expect(html).toContain("OMC.Tooltip.OpenCard");
+  });
+
+  it("names a journal to a player only if they may read it", async () => {
+    game.user.isGM = false;
+    expect(await pinTooltip(entryOf("journal-only"))).toContain("Diario de la plaza");
+    fromUuid.mockImplementation(async () => ({ ...journal, testUserPermission: () => false }));
+    const html = await pinTooltip(entryOf("journal-only"));
+    expect(html).not.toContain("Diario de la plaza");
+    expect(html).toContain("OMC.Tooltip.OpenCard");
   });
 });
 
@@ -318,22 +344,25 @@ describe("the module's group in the scene controls", () => {
   it("belongs to the module's layer and has its tools, the Pins tool first", () => {
     const group = sceneControls();
     expect(group).toMatchObject({ name: LAYER, layer: LAYER, activeTool: "pins", title: "OMC.Title" });
-    expect(Object.keys(group.tools)).toEqual(["pins", "visibility", "showHidden", "openMap", "redraw"]);
-    expect(group.tools.openMap.button).toBe(true);
-    expect(group.tools.redraw.button).toBe(true);
+    expect(Object.keys(group.tools)).toEqual(["pins", "visibility", "sceneMap", "newMap"]);
+    expect(group.tools.sceneMap.button).toBe(true);
+    expect(group.tools.newMap.button).toBe(true);
   });
 
-  it("opens the map window", () => {
-    sceneControls().tools.openMap.onChange();
-    expect(MapDialog.open).toHaveBeenCalled();
+  it("offers the window of the scene's map only on a map scene, and opens it for that scene", () => {
+    canvas.scene = { flags: {} };
+    expect(sceneControls().tools.sceneMap.visible).toBe(false);
+    canvas.scene = mapScene();
+    const tool = sceneControls().tools.sceneMap;
+    expect(tool.visible).toBe(true);
+    tool.onChange();
+    expect(MapDialog.open).toHaveBeenCalledWith({ scene: canvas.scene });
   });
 
-  it("turns «Show hidden pins» on and off", () => {
-    const group = sceneControls();
-    expect(group.tools.showHidden).toMatchObject({ toggle: true, active: true });
-    group.tools.showHidden.onChange({}, false);
-    expect(game.settings.get(MODULE_ID, "showHiddenPins")).toBe(false);
-    expect(sceneControls().tools.showHidden.active).toBe(false);
+  it("opens the map window for a new scene", () => {
+    MapDialog.open.mockClear();
+    sceneControls().tools.newMap.onChange();
+    expect(MapDialog.open).toHaveBeenCalledWith();
   });
 
   it("activates the layer when chosen", () => {
@@ -363,6 +392,14 @@ describe("registerPinLayer", () => {
 
   it("has the pin size setting, 24 pixels by default", () => {
     expect(game.settings.get(MODULE_ID, "pinScreenSize")).toBe(24);
+  });
+
+  it("offers «Show hidden pins on every layer» in the settings to GMs only, on at first", () => {
+    expect(game.settings.get(MODULE_ID, "showHiddenPins")).toBe(true);
+    expect(game.settings.settings.get(`${MODULE_ID}.showHiddenPins`).config).toBe(true);
+    installFoundry({ isGM: false });
+    registerPinLayer();
+    expect(game.settings.settings.get(`${MODULE_ID}.showHiddenPins`).config).toBe(false);
   });
 
   it("draws the pins again when the sets change, for every user, and for no other setting", () => {
