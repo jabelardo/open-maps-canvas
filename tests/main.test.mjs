@@ -16,6 +16,8 @@ describe("init", () => {
     hooks.init();
     expect(game.settings.get(MODULE_ID, "sceneSize")).toBe("3840x2160");
     expect(game.settings.get(MODULE_ID, "pinSets")).toEqual({});
+    expect(game.settings.get(MODULE_ID, "canvasHiddenTypes")).toEqual([]);
+    expect(game.settings.get(MODULE_ID, "windowHiddenTypes")).toEqual([]);
     expect(Object.keys(module.api)).toEqual(["open", "pinSets", "createMapScene", "regenerateScene"]);
     const { layerClass, group } = CONFIG.Canvas.layers.openMapsCanvas;
     expect(group).toBe("interface");

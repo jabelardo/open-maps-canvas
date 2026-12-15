@@ -13,13 +13,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **This scene's map**, on a map scene, opens the map window with the view, style, size and pin set the scene was
   made with. **Update the scene** draws it again with what was changed; when the scale changes, the grid's distance
   follows.
+- Filters by pin type for the GM, kept on this computer: buttons under the search in the map window, and **Pin
+  types** in the module's group for the canvas. Each has its own filter. A click shows only one type; Shift + click
+  adds a type, or takes it away. The Tokens layer and the players are not filtered.
 - `open({ scene })` in the API opens the window for a map scene.
 
 ### Changed
 
 - The module has its own group in the scene controls, for the GM, instead of two tools in Journal Notes. Its tools:
-  **Pins** (open, move and edit pins), **Show or hide pins** (a click on a pin or a box around several), **This
-  scene's map** and **New map scene**.
+  **Pins** (open, move and edit pins), **Show or hide pins** (a click on a pin or a box around several), **Pin
+  types**, **This scene's map** and **New map scene**.
 - Pins are no longer Note documents: the module draws them on a canvas layer of its own, from the scene's pin set.
   A change to a set shows at once for everyone, with no notes to write. Hold Alt to see every pin's name.
 - The pin notes of scenes made by earlier versions are removed when the GM loads the world. Notes made by hand stay.

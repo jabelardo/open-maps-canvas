@@ -201,6 +201,48 @@
   color: #66bb6a;
 }
 
+/* The buttons of the pin types (scripts/type-filter.mjs): lit while their pins are shown */
+.open-maps-canvas .omc-types {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.open-maps-canvas .omc-types button {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.open-maps-canvas .omc-types .omc-type {
+  border-radius: 50%;
+  background: #5a5a5a;
+  border: 2px solid #fff;
+}
+.open-maps-canvas .omc-types .omc-type img {
+  width: 13px;
+  height: 13px;
+  border: 0;
+  pointer-events: none;
+}
+.open-maps-canvas .omc-types .omc-type.omc-off {
+  opacity: 0.35;
+  border-color: transparent;
+}
+.open-maps-canvas .omc-types .omc-type-all {
+  margin-left: auto;
+}
+.open-maps-canvas .omc-marker.omc-filtered {
+  display: none;
+}
+.omc-types-window .omc-hint {
+  margin: 0 0 8px;
+}
+
 /*
  * The card of a pin, shown while the pointer rests on it (scripts/pin-tooltip.mjs). It is Foundry's own tooltip,
  * dark in every theme; Foundry's styles sit in a lower cascade layer, so plain selectors are enough.

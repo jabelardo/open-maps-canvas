@@ -9,6 +9,7 @@ import {
   hiddenPinsOnView,
   LAYER,
   movePin,
+  pinDrawn,
   pinPosition,
   pinScale,
   pinsInRect,
@@ -21,11 +22,13 @@ import {
   togglePins
 } from "../scripts/pin-layer.mjs";
 import { getSet, registerPinSetSetting, saveSet } from "../scripts/pin-sets.mjs";
+import { FILTER_HOOK, openTypeFilter, registerTypeFilter, setHiddenTypes } from "../scripts/type-filter.mjs";
 import { installFoundry, MODULE_ID, pin } from "./foundry.mjs";
 
 // No map is drawn and no window opened in these tests
 vi.mock("../scripts/scene-builder.mjs", () => ({ createMapScene: vi.fn(), regenerateScene: vi.fn(async () => {}) }));
 vi.mock("../scripts/map-dialog.mjs", () => ({ MapDialog: { open: vi.fn() } }));
+vi.mock("../scripts/type-filter.mjs", async original => ({ ...(await original()), openTypeFilter: vi.fn() }));
 
 const BOUNDS = { west: -67.0, south: 10.4, east: -66.8, north: 10.55 };
 
@@ -53,6 +56,7 @@ const visible = id => getSet("caracas").pins.find(p => p.id === id).visible;
 
 beforeEach(async () => {
   registerPinSetSetting();
+  registerTypeFilter();
   registerPinLayer();
   placeScene.view.mockClear();
   placeScene.activate.mockClear();
@@ -126,6 +130,27 @@ describe("who sees the hidden pins", () => {
     game.user.isGM = false;
     expect(hiddenPinsOnView(true)).toBe(false);
     expect(hiddenPinsOnView(false)).toBe(false);
+  });
+});
+
+describe("pinDrawn, with the filter by type", () => {
+  const church = pin("c", 0, 0, { type: "church", visible: true });
+  const hiddenChurch = { ...church, visible: false };
+
+  it("leaves out the types the GM does not work with, on the module's layer", async () => {
+    await setHiddenTypes(["church"]);
+    expect(pinDrawn(church, true)).toBe(false);
+    expect(pinDrawn(hiddenChurch, true)).toBe(false);
+    expect(pinDrawn({ ...church, type: "port" }, true)).toBe(true);
+  });
+
+  it("plays no part on other layers, nor for the players", async () => {
+    await setHiddenTypes(["church"]);
+    expect(pinDrawn(church, false)).toBe(true);
+    expect(pinDrawn(hiddenChurch, false)).toBe(true);
+    game.user.isGM = false;
+    expect(pinDrawn(church, false)).toBe(true);
+    expect(pinDrawn(hiddenChurch, false)).toBe(false);
   });
 });
 
@@ -344,7 +369,7 @@ describe("the module's group in the scene controls", () => {
   it("belongs to the module's layer and has its tools, the Pins tool first", () => {
     const group = sceneControls();
     expect(group).toMatchObject({ name: LAYER, layer: LAYER, activeTool: "pins", title: "OMC.Title" });
-    expect(Object.keys(group.tools)).toEqual(["pins", "visibility", "sceneMap", "newMap"]);
+    expect(Object.keys(group.tools)).toEqual(["pins", "visibility", "typeFilter", "sceneMap", "newMap"]);
     expect(group.tools.sceneMap.button).toBe(true);
     expect(group.tools.newMap.button).toBe(true);
   });
@@ -357,6 +382,14 @@ describe("the module's group in the scene controls", () => {
     expect(tool.visible).toBe(true);
     tool.onChange();
     expect(MapDialog.open).toHaveBeenCalledWith({ scene: canvas.scene });
+  });
+
+  it("opens the window of the pin types, whose button has a dot while some are filtered out", async () => {
+    expect(sceneControls().tools.typeFilter).toMatchObject({ button: true, pip: false });
+    sceneControls().tools.typeFilter.onChange();
+    expect(openTypeFilter).toHaveBeenCalled();
+    await setHiddenTypes(["port"]);
+    expect(sceneControls().tools.typeFilter.pip).toBe(true);
   });
 
   it("opens the map window for a new scene", () => {
@@ -416,6 +449,19 @@ describe("registerPinLayer", () => {
     expect(canvas[LAYER].drawPins).not.toHaveBeenCalled();
     hook("updateScene")({ id: "map" }, { flags: { [MODULE_ID]: { bounds: BOUNDS } } });
     expect(canvas[LAYER].drawPins).toHaveBeenCalled();
+  });
+
+  it("shows the types chosen and lights the dot of the filter's button when the canvas's filter changes", () => {
+    canvas[LAYER].refreshPins = vi.fn();
+    const tool = { pip: false };
+    globalThis.ui.controls = { controls: { [LAYER]: { tools: { typeFilter: tool } } }, render: vi.fn() };
+    hook(FILTER_HOOK)("window", new Set(["port"]));
+    expect(canvas[LAYER].refreshPins).not.toHaveBeenCalled();
+    expect(tool.pip).toBe(false);
+    hook(FILTER_HOOK)("canvas", new Set(["port"]));
+    expect(canvas[LAYER].refreshPins).toHaveBeenCalled();
+    expect(tool.pip).toBe(true);
+    expect(ui.controls.render).toHaveBeenCalled();
   });
 
   it("fits the pins to the zoom as the canvas pans", () => {

@@ -13,6 +13,7 @@
     "Controls": {
       "Pins": "Pines: doble clic en un pin para abrirlo, arrástralo para moverlo en el mapa, Ctrl (⌘ en un Mac) + clic para editarlo. Mantén Alt para ver todos los nombres.",
       "Visibility": "Mostrar u ocultar pines: haz clic en un pin, o arrastra un recuadro alrededor de varios, para darle la vuelta a cada uno ante los jugadores",
+      "TypeFilter": "Tipos de pin: elige los tipos de pines que muestra este grupo en el lienzo",
       "SceneMap": "El mapa de esta escena: la ventana del mapa con la vista, el estilo, el tamaño y el conjunto de pines con que se hizo la escena, para cambiarlos y dibujarla de nuevo",
       "NewMap": "Nueva escena de mapa: la ventana del mapa, para crear una escena nueva"
     },
@@ -67,6 +68,12 @@
       "archive": "Archivo",
       "port": "Puerto",
       "airport": "Aeropuerto"
+    },
+    "Types": {
+      "Title": "Tipos de pin",
+      "Hint": "El grupo del módulo muestra solo los pines de los tipos encendidos aquí, en este ordenador. La ventana del mapa tiene su propio filtro; la capa de fichas y los jugadores no se filtran.",
+      "Toggle": "Clic para mostrar solo este tipo; Mayús + clic para añadirlo a los que se muestran, o quitarlo.",
+      "All": "Mostrar todos los tipos"
     },
     "Card": {
       "NoNote": "Aún no se sabe nada de este lugar.",

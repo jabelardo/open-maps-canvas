@@ -6,6 +6,7 @@ import { zoomForWidth } from "./geo.mjs";
 import { editPin } from "./pin-editor.mjs";
 import * as sets from "./pin-sets.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
+import { FILTER_HOOK, hiddenTypes, onTypeClick, typeButtonsHtml, typeShown } from "./type-filter.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -14,6 +15,11 @@ const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applicat
  * the window shows the same page at any size: a larger window shows the same map larger, not more of it.
  */
 const DEFAULT_VIEW = { center: [-66.9036, 10.4806], pageZoom: 12, styleKey: "liberty", setId: null };
+
+function reportError(err) {
+  console.error(err);
+  ui.notifications.error(err.message);
+}
 
 function styleUrl(key) {
   if (key === "custom") return game.settings.get(MODULE_ID, "customStyle") || STYLES.liberty.url;
@@ -81,6 +87,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #view = null;
   #busy = false;
   #hook = null;
+  #typeHook = null;
   #selected = new Set();
 
   /* -------------------------------------------- */
@@ -226,6 +233,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       else game.settings.set(MODULE_ID, "sceneSize", event.target.value);
     });
     root.querySelector(".omc-search").addEventListener("input", () => this.#filterList());
+    root
+      .querySelector(".omc-types")
+      .addEventListener("click", event => onTypeClick(event, "window")?.catch(reportError));
     root.querySelector(".omc-pins").addEventListener("change", event => {
       if (!event.target.matches(".omc-pick")) return;
       const id = event.target.closest("[data-pin-id]").dataset.pinId;
@@ -247,8 +257,16 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     root.querySelector(".omc-file").addEventListener("change", event => this.#onFileChosen(event));
 
+    this.#refreshTypes();
     this.#refreshSets();
     this.#refreshPins();
+
+    // The types the GM works with here; the canvas has a filter of its own
+    this.#typeHook ??= Hooks.on(FILTER_HOOK, where => {
+      if (where !== "window" || !this.rendered) return;
+      this.#refreshTypes();
+      this.#filterList();
+    });
 
     // Sets change elsewhere too: a pin dragged on its scene, another GM
     this.#hook ??= Hooks.on(`${MODULE_ID}.setChanged`, () => {
@@ -266,6 +284,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#destroyMap();
     if (this.#hook !== null) Hooks.off(`${MODULE_ID}.setChanged`, this.#hook);
     this.#hook = null;
+    if (this.#typeHook !== null) Hooks.off(FILTER_HOOK, this.#typeHook);
+    this.#typeHook = null;
   }
 
   #destroyMap() {
@@ -348,7 +368,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     list.innerHTML = pins
       .map(
         p => `
-      <li data-pin-id="${esc(p.id)}" data-search="${esc(p.label.toLowerCase())}" class="${p.visible ? "omc-shown" : ""}">
+      <li data-pin-id="${esc(p.id)}" data-type="${esc(p.type)}" data-search="${esc(p.label.toLowerCase())}" class="${p.visible ? "omc-shown" : ""}">
         <input type="checkbox" class="omc-pick" ${this.#selected.has(p.id) ? "checked" : ""}>
         <img src="${iconPath(p.type)}" alt="">
         <a data-action="flyPin" class="omc-name">${esc(p.label) || "—"}</a>
@@ -359,11 +379,11 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       </li>`
       )
       .join("");
-    this.#filterList();
 
     for (const pin of pins) {
       const el = document.createElement("div");
       el.className = `omc-marker${pin.visible ? " omc-visible" : ""}${pin.sceneUuid ? " omc-linked" : ""}`;
+      el.dataset.type = pin.type;
       el.title = pin.label;
       el.innerHTML = `<img src="${iconPath(pin.type)}" alt="">`;
       el.addEventListener("click", event => {
@@ -375,14 +395,25 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       marker.on("dragend", () => this.#onMarkerDragged(pin.id, marker.getLngLat()));
       this.#markers.set(pin.id, marker);
     }
+    this.#filterList();
   }
 
+  /** The list keeps the pins the search finds, of the types shown; the map draws the pins of the types shown. */
   #filterList() {
     const query = this.element.querySelector(".omc-search").value.trim().toLowerCase();
+    const hidden = hiddenTypes("window");
     for (const li of this.element.querySelectorAll(".omc-pins li")) {
-      li.hidden = !!query && !li.dataset.search.includes(query);
+      li.hidden = (!!query && !li.dataset.search.includes(query)) || !typeShown(li.dataset.type, hidden);
+    }
+    for (const marker of this.#markers.values()) {
+      const el = marker.getElement();
+      el.classList.toggle("omc-filtered", !typeShown(el.dataset.type, hidden));
     }
     this.#refreshCount();
+  }
+
+  #refreshTypes() {
+    this.element.querySelector(".omc-types").innerHTML = typeButtonsHtml(hiddenTypes("window"));
   }
 
   #refreshCount() {

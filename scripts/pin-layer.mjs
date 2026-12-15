@@ -1,14 +1,15 @@
 // The pins of a map scene, drawn by the module on a canvas layer of its own from the scene's pin set: they are not
 // Note documents. Players see the pins shown to them, on every layer. The GM sees the hidden ones too, fainter, on
-// the module's layer, and on every layer while the client setting «Show hidden pins on every layer» is on. Resting
-// the pointer on a pin shows its card (pin-tooltip.mjs). The layer has its own group in the scene controls, with the
-// module's tools.
+// the module's layer, and on every layer while the client setting «Show hidden pins on every layer» is on. On the
+// module's layer the GM sees only the types of pins they work with (type-filter.mjs). Resting the pointer on a pin
+// shows its card (pin-tooltip.mjs). The layer has its own group in the scene controls, with the module's tools.
 import { esc, iconPath, isMapScene, loc, MODULE_ID } from "./constants.mjs";
 import { contains, project, unproject } from "./geo.mjs";
 import { MapDialog } from "./map-dialog.mjs";
 import { editPin } from "./pin-editor.mjs";
 import { getSet, saveSet, togglePinsVisible } from "./pin-sets.mjs";
 import { hoverPin, leavePin, pinTooltipData, pinTooltipHtml } from "./pin-tooltip.mjs";
+import { FILTER_HOOK, filterOn, hiddenTypes, openTypeFilter, typeShown } from "./type-filter.mjs";
 
 /** The layer's name (canvas.openMapsCanvas), which is also the name of its group in the scene controls. */
 export const LAYER = "openMapsCanvas";
@@ -54,6 +55,15 @@ export function scenePins(scene, { isGM = game.user.isGM } = {}) {
 /** Whether the user sees the hidden pins: the GM, on the module's layer or anywhere with «Show hidden pins» on. */
 export function hiddenPinsOnView(layerActive) {
   return !!game.user.isGM && (layerActive || !!game.settings.get(MODULE_ID, "showHiddenPins"));
+}
+
+/**
+ * Whether a pin is drawn for the user: shown to the players, or hidden while the user sees hidden pins; on the
+ * module's layer, only if the GM works with its type. Elsewhere the filter by type plays no part.
+ */
+export function pinDrawn(pin, layerActive, hidden = hiddenTypes("canvas")) {
+  if (!pin.visible && !hiddenPinsOnView(layerActive)) return false;
+  return !layerActive || typeShown(pin.type, hidden);
 }
 
 /** Whether pins answer the mouse: on the module's layer, and on the Tokens layer with its select tool, as notes do. */
@@ -254,9 +264,19 @@ export function sceneControls() {
         title: "OMC.Controls.Visibility",
         icon: "fa-solid fa-eye-slash"
       },
+      typeFilter: {
+        name: "typeFilter",
+        order: 3,
+        title: "OMC.Controls.TypeFilter",
+        icon: "fa-solid fa-filter",
+        button: true,
+        // The dot of the button says that some types are filtered out
+        pip: filterOn(hiddenTypes("canvas")),
+        onChange: () => openTypeFilter()
+      },
       sceneMap: {
         name: "sceneMap",
-        order: 3,
+        order: 4,
         title: "OMC.Controls.SceneMap",
         icon: "fa-solid fa-map",
         button: true,
@@ -265,7 +285,7 @@ export function sceneControls() {
       },
       newMap: {
         name: "newMap",
-        order: 4,
+        order: 5,
         title: "OMC.Controls.NewMap",
         icon: "fa-solid fa-square-plus",
         button: true,
@@ -356,7 +376,7 @@ export function defineLayer() {
       this.refresh();
     }
 
-    refresh() {
+    refresh(hidden = hiddenTypes("canvas")) {
       const { pin } = this.entry;
       const r = ICON_SIZE / 2;
       const ring = ICON_SIZE / 14;
@@ -368,7 +388,7 @@ export function defineLayer() {
       this.disc.endFill();
       this.disc.lineStyle({ width: ring, color: this.hover ? lit() : RING, alignment: 0 });
       this.disc.drawCircle(0, 0, r);
-      this.visible = pin.visible || hiddenPinsOnView(this.pinLayer.active);
+      this.visible = pinDrawn(pin, this.pinLayer.active, hidden);
       this.alpha = pin.visible ? 1 : HIDDEN_ALPHA;
       this.label.visible = highlighted;
     }
@@ -457,7 +477,8 @@ export function defineLayer() {
     }
 
     refreshPins() {
-      for (const m of this.markers) m.refresh();
+      const hidden = hiddenTypes("canvas");
+      for (const m of this.markers) m.refresh(hidden);
     }
 
     /** Draw the pins no bigger on screen than the client setting allows; only when the zoom changed, unless forced. */
@@ -583,6 +604,17 @@ export function registerPinLayer() {
   for (const hook of ["canvasReady", "activateCanvasLayer", "activateSceneControls", "renderSceneControls"]) {
     Hooks.on(hook, () => layer()?.refreshInteractivity());
   }
+
+  // The GM chose other types to work with on the canvas: the layer shows them, and the button of the filter says
+  // whether it is on. The map window has a filter of its own.
+  Hooks.on(FILTER_HOOK, (where, hidden) => {
+    if (where !== "canvas") return;
+    layer()?.refreshPins();
+    const tool = globalThis.ui?.controls?.controls?.[LAYER]?.tools?.typeFilter;
+    if (!tool) return;
+    tool.pip = filterOn(hidden);
+    ui.controls.render();
+  });
 
   // A set changed, by this user or another: the pins are drawn again, for the GM and for the players
   const onSetting = setting => {

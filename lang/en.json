@@ -13,6 +13,7 @@
     "Controls": {
       "Pins": "Pins: double-click a pin to open it, drag it to move it on the map, Ctrl (⌘ on a Mac) + click to edit it. Hold Alt to see every name.",
       "Visibility": "Show or hide pins: click a pin, or drag a box around several, to turn each one over for the players",
+      "TypeFilter": "Pin types: choose the types of pins this group shows on the canvas",
       "SceneMap": "This scene's map: the map window with the view, style, size and pin set the scene was made with, to change them and draw the scene again",
       "NewMap": "New map scene: the map window, to make a new scene"
     },
@@ -67,6 +68,12 @@
       "archive": "Archive",
       "port": "Port",
       "airport": "Airport"
+    },
+    "Types": {
+      "Title": "Pin types",
+      "Hint": "The module's group shows only the pins of the types lit here, on this computer. The map window has a filter of its own; the Tokens layer and the players are not filtered.",
+      "Toggle": "Click to show only this type; Shift + click to add it to those shown, or take it away.",
+      "All": "Show every type"
     },
     "Card": {
       "NoNote": "Nothing is known of this place yet.",

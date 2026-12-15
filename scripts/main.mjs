@@ -3,6 +3,7 @@ import { MapDialog } from "./map-dialog.mjs";
 import { registerPinLayer, removeOldPinNotes } from "./pin-layer.mjs";
 import * as pinSets from "./pin-sets.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
+import { registerTypeFilter } from "./type-filter.mjs";
 
 Hooks.once("init", () => {
   pinSets.registerPinSetSetting();
@@ -26,6 +27,7 @@ Hooks.once("init", () => {
   });
   game.settings.register(MODULE_ID, "lastView", { scope: "client", config: false, type: Object, default: {} });
 
+  registerTypeFilter();
   registerPinLayer();
 
   game.modules.get(MODULE_ID).api = {

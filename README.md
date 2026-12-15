@@ -41,10 +41,20 @@ The module has its own group in the scene controls, for the GM, below Journal No
 | --------------------- | ----------------------------------------------------------------------------------------- |
 | **Pins**              | double-click a pin to open it, drag it to move it on the map, Ctrl / ⌘ + click to edit it |
 | **Show or hide pins** | click a pin, or drag a box around several, to show it to the players or hide it           |
+| **Pin types**         | the types of pins this group and the map window show; a dot on the button while filtering |
 | **This scene's map**  | the map window with how the scene was made, to change it and draw it again; on map scenes |
 | **New map scene**     | the map window, to make a new scene                                                       |
 
 Hold **Alt** to see the names of all the pins.
+
+### Working with some types of pins
+
+To work with only some types of pins, say the churches, choose them: under the search in the map window, or with
+**Pin types** in the module's group. Click a type to show only that type; click it again to show them all.
+**Shift + click** adds a type to those shown, or takes it away. The window and the canvas each have their own
+filter, kept on this computer. The window's hides the other pins in its list and map; the canvas's hides them in
+the module's group, so clicks, boxes and Alt reach only the types shown. The Tokens layer and the players are not
+filtered.
 
 ## Pin sets
 
@@ -187,8 +197,8 @@ npm run package -- 0.2.0    # the release files of version 0.2.0, in dist/
 undeclared name is an error. The unit tests run in Node against a small stand-in for Foundry
 (`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, where a scene's pins go, the module's
 group in the scene controls, and the pin rules: who sees a pin, what its card tells each user and where the card goes,
-what a click and a double click do for the GM and for a player, moving pins, and showing or hiding them; also the
-grid of a scene drawn again. The map window, the image rendering and the drawing of the pins need a browser and are
+what a click and a double click do for the GM and for a player, moving pins, showing or hiding them, and the filter
+by type; also the grid of a scene drawn again. The map window, the image rendering and the drawing of the pins need a browser and are
 not covered.
 
 ### Releasing
