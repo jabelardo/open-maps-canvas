@@ -1,6 +1,7 @@
 // The map window: a 16:9 view of the map (what it shows is what the scene will show), the pin sets and their pins.
-// Opened for a new scene, it is where the last new map was left. Opened for a map scene, it shows that scene's map as
-// it was made (view, style, size and pin set), and can draw the scene again with what was changed.
+// Opened for a new scene, it is where the last new map was left, and the scene gets a new pin set of its own unless
+// the GM chooses one to share. Opened for a map scene, it shows that scene's map as it was made (view, style, size and
+// pin set), and can draw the scene again with what was changed.
 import { BASE_WIDTH, esc, iconPath, isMapScene, loc, MODULE_ID, SIZES, STYLES } from "./constants.mjs";
 import { zoomForWidth } from "./geo.mjs";
 import { editPin } from "./pin-editor.mjs";
@@ -106,22 +107,23 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Show a scene's map, or the last new map without one. What the window showed for a new scene is kept first. */
   #show(sceneId) {
     if (this.rendered && !this.#sceneId) this.#saveView();
-    if (sceneId || this.#sceneId) {
-      this.#view = null;
-      this.#size = null;
-      this.#pending = null;
-      this.#selected.clear();
-    }
+    this.#view = null;
+    this.#size = null;
+    this.#pending = null;
+    this.#selected.clear();
     this.#sceneId = sceneId;
   }
 
-  /** What the map shows: centre, zoom of the page, style and set. A scene's comes from how it was made. */
+  /**
+   * What the map shows: centre, zoom of the page, style and set. A scene's comes from how it was made. A new scene
+   * starts where the last one was left, with no set: it gets one of its own.
+   */
   get view() {
     if (this.#view) return this.#view;
     const saved = game.settings.get(MODULE_ID, "lastView") ?? {};
     // Before 0.3.0 the window kept the zoom of its own map instead, which is near enough to start from
     const { zoom, ...rest } = saved;
-    const last = { ...DEFAULT_VIEW, ...rest, pageZoom: saved.pageZoom ?? zoom ?? DEFAULT_VIEW.pageZoom };
+    const last = { ...DEFAULT_VIEW, ...rest, pageZoom: saved.pageZoom ?? zoom ?? DEFAULT_VIEW.pageZoom, setId: null };
     const flags = this.scene?.flags?.[MODULE_ID];
     if (!flags) {
       this.#view = last;
@@ -172,9 +174,6 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const root = this.element;
     this.#destroyMap();
 
-    const known = sets.getSets();
-    if (!(this.view.setId in known)) this.view.setId = Object.keys(known)[0] ?? null;
-
     // The map keeps the shape of the scene: 16:9, as large as the window allows
     const stage = root.querySelector(".omc-stage");
     const holder = root.querySelector(".omc-map");
@@ -212,7 +211,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     this.#map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     this.#map.on("moveend", () => this.#onMove());
-    this.#map.on("contextmenu", event => this.#editPin(null, event.lngLat));
+    this.#map.on("contextmenu", event => this.#editPin(null, event.lngLat).catch(reportError));
     this.#map.on("error", event => console.warn(`${MODULE_ID} |`, event.error ?? event));
     this.#place();
     this.#onMove();
@@ -323,9 +322,11 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     );
   }
 
+  /** Keep where the map is for the next new scene; not its set, which belongs to the scene it was made for. */
   #saveView() {
     if (this.#map) this.#onMove();
-    game.settings.set(MODULE_ID, "lastView", { ...this.view });
+    const { center, pageZoom, styleKey } = this.view;
+    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey });
   }
 
   #onMove() {
@@ -341,18 +342,20 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /*  Sets and pins in the window                 */
   /* -------------------------------------------- */
 
+  /** The sets to choose from, after a new set of its own for the scene, which is chosen while no set is. */
   #refreshSets() {
     const select = this.element.querySelector("select[name=set]");
     const known = Object.values(sets.getSets()).sort((a, b) => a.name.localeCompare(b.name));
-    if (!known.some(s => s.id === this.view.setId)) this.view.setId = known[0]?.id ?? null;
-    select.innerHTML = known.length
-      ? known
-          .map(
-            s =>
-              `<option value="${esc(s.id)}" ${s.id === this.view.setId ? "selected" : ""}>${esc(s.name)} (${s.pins.length})</option>`
-          )
-          .join("")
-      : `<option value="">${esc(loc("Set.None"))}</option>`;
+    if (!known.some(s => s.id === this.view.setId)) this.view.setId = null;
+    const own = `<option value="" ${this.view.setId ? "" : "selected"}>${esc(loc("Set.Own"))}</option>`;
+    select.innerHTML =
+      own +
+      known
+        .map(
+          s =>
+            `<option value="${esc(s.id)}" ${s.id === this.view.setId ? "selected" : ""}>${esc(s.name)} (${s.pins.length})</option>`
+        )
+        .join("");
   }
 
   #refreshPins() {
@@ -464,9 +467,30 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /*  The pin form                                */
   /* -------------------------------------------- */
 
-  #editPin(pinId, lngLat = null) {
-    if (!this.set) return ui.notifications.warn(loc("Set.NeedOne"));
-    return editPin(this.set.id, pinId, lngLat);
+  /** Open the pin form. The first pin of a scene with a set of its own makes that set. */
+  async #editPin(pinId, lngLat = null) {
+    const set = this.set ?? (await this.#makeOwnSet());
+    if (!set) return;
+    return editPin(set.id, pinId, lngLat);
+  }
+
+  /**
+   * Make the new set of its own for the scene, named as the GM says, and choose it. A scene the window shows that has
+   * no set yet is attached to it at once, so its pins show on the scene as they are added.
+   * @returns {Promise<object|null>}  the set, or null when the GM gave no name
+   */
+  async #makeOwnSet() {
+    const scene = this.scene;
+    const set = await this.#askNewSet(scene?.name ?? this.#newSceneName());
+    if (set && scene && !sets.getSet(scene.flags[MODULE_ID]?.setId)) {
+      await scene.update({ [`flags.${MODULE_ID}.setId`]: set.id });
+    }
+    return set;
+  }
+
+  /** A name for a new scene with no set to name it after: Map 1, Map 2… */
+  #newSceneName() {
+    return `${loc("Generate.DefaultName")} ${game.scenes.filter(isMapScene).length + 1}`;
   }
 
   /* -------------------------------------------- */
@@ -478,20 +502,30 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     return { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
   }
 
-  static async #onNewSet() {
+  /**
+   * Ask for a name and make a set of it, attached to the region the map shows, then choose it.
+   * @param {string} [suggestion]  the name the form starts with
+   * @returns {Promise<object|null>}  the set, or null when the GM gave no name
+   */
+  async #askNewSet(suggestion = "") {
     const name = await DialogV2.prompt({
       window: { title: loc("Set.New") },
       content: `<div class="form-group"><label>${esc(loc("Set.Name"))}</label>
-        <div class="form-fields"><input type="text" name="name" autofocus></div>
+        <div class="form-fields"><input type="text" name="name" value="${esc(suggestion)}" autofocus></div>
         <p class="hint">${esc(loc("Set.RegionHint"))}</p></div>`,
       ok: { callback: (_event, button) => button.form.elements.name.value.trim() },
       rejectClose: false
     });
-    if (!name) return;
+    if (!name) return null;
     const set = await sets.createSet(name, this.#currentRegion());
     this.view.setId = set.id;
     this.#refreshSets();
     this.#refreshPins();
+    return set;
+  }
+
+  static async #onNewSet() {
+    await this.#askNewSet();
   }
 
   static async #onEditSet() {
@@ -605,11 +639,11 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static #onAddPin() {
-    this.#editPin(null, this.#map.getCenter());
+    return this.#editPin(null, this.#map.getCenter());
   }
 
   static #onEditPin(_event, target) {
-    this.#editPin(target.closest("[data-pin-id]").dataset.pinId);
+    return this.#editPin(target.closest("[data-pin-id]").dataset.pinId);
   }
 
   static async #onTogglePin(_event, target) {
@@ -657,23 +691,43 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
+  /** What the scene's pins will be: those of the set chosen, shared with its other scenes, or a set of its own. */
+  #setHint(set) {
+    return set ? loc("Generate.WithSet", { name: set.name }) : loc("Generate.OwnSet");
+  }
+
+  /**
+   * Run work with the id of the set chosen, or with a new set of its own named `name` and attached to the region
+   * the map shows. The new set is deleted again if the work fails.
+   */
+  async #withSet(set, name, work) {
+    if (set) return work(set.id);
+    const own = await sets.createSet(name, this.#currentRegion());
+    try {
+      return await work(own.id);
+    } catch (err) {
+      await sets.deleteSet(own.id);
+      throw err;
+    }
+  }
+
   static async #onGenerate() {
     const set = this.set;
-    const suggestion = set
-      ? `${set.name} ${game.scenes.filter(s => s.flags?.[MODULE_ID]?.setId === set.id).length + 1}`
-      : loc("Generate.DefaultName");
+    // A set's first scene is named after it; its next ones are numbered
+    const made = set ? game.scenes.filter(s => s.flags?.[MODULE_ID]?.setId === set.id).length : 0;
+    const suggestion = set ? (made ? `${set.name} ${made + 1}` : set.name) : this.#newSceneName();
     const name = await DialogV2.prompt({
       window: { title: loc("Generate.Label") },
       content: `<div class="form-group"><label>${esc(loc("Generate.Name"))}</label>
         <div class="form-fields"><input type="text" name="name" value="${esc(suggestion)}" autofocus></div>
-        <p class="hint">${esc(set ? loc("Generate.WithSet", { name: set.name }) : loc("Generate.NoSet"))}</p></div>`,
+        <p class="hint">${esc(this.#setHint(set))}</p></div>`,
       ok: { label: loc("Generate.Label"), callback: (_event, button) => button.form.elements.name.value.trim() },
       rejectClose: false
     });
     if (!name) return;
     const view = this.#exportView();
     const scene = await this.#run(loc("Generate.Working"), () =>
-      createMapScene({ name, setId: set?.id ?? null, ...view })
+      this.#withSet(set, name, setId => createMapScene({ name, setId, ...view }))
     );
     if (scene) ui.notifications.info(loc("Generate.Done", { name: scene.name }));
   }
@@ -686,13 +740,13 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const ok = await DialogV2.confirm({
       window: { title: loc("Update.Label") },
       content: `<p>${esc(loc("Update.Confirm", { name: scene.name }))}</p>
-        <p class="hint">${esc(set ? loc("Generate.WithSet", { name: set.name }) : loc("Generate.NoSet"))}</p>`,
+        <p class="hint">${esc(this.#setHint(set))}</p>`,
       rejectClose: false
     });
     if (!ok) return;
     const view = this.#exportView();
     const done = await this.#run(loc("Generate.Working"), () =>
-      regenerateScene(scene, { setId: set?.id ?? null, ...view })
+      this.#withSet(set, scene.name, setId => regenerateScene(scene, { setId, ...view }))
     );
     if (done) ui.notifications.info(loc("Generate.Done", { name: scene.name }));
   }

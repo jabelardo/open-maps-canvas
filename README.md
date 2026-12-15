@@ -22,7 +22,8 @@ https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.js
 1. Open the **Open Maps Canvas** group in the scene controls and click **New map scene** (GM only).
 2. Move the map. The view is always 16:9: what it shows is what the scene will show. A larger window shows the
    same map larger, not more of it.
-3. Pick a pin set (or none) and click **Make a scene**. The image is saved under
+3. Click **Make a scene**. The scene gets a new pin set of its own, named after it, unless you choose a set in the
+   list to share its pins with the scenes already made of it. The image is saved under
    `worlds/<world>/open-maps-canvas/`. Scene size is 1920 × 1080, 2560 × 1440 or 3840 × 2160.
 
 On a map scene, **This scene's map** opens the window with the view, style, size and pin set the scene was made
@@ -60,6 +61,10 @@ filtered.
 
 A set is a named list of pins attached to one region. A scene is attached to the set chosen when it was made
 and shows the set's pins that fall inside it. Change a pin and every scene of its set follows.
+
+A new scene starts with **A new set of its own**, so its pins show on no other scene. Adding a pin before the
+scene is made asks for the set's name; otherwise the set is made with the scene and takes its name. To share pins
+between scenes, such as several maps of one city, choose the same set for each of them.
 
 - **Right-click the map** to add a pin; click a pin (or its pencil in the list) to edit it.
 - On a scene, the GM opens the same form with **Ctrl + click** on a pin (**⌘ + click** on a Mac), in the module's

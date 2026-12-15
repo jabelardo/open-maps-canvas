@@ -3,6 +3,14 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- A new map scene no longer starts with the pin set of the last one: it gets **A new set of its own**, named after
+  it, so its pins show on no other scene. Choose a set in the list to share its pins on purpose. A scene that has
+  no set gets one when it is updated or when its first pin is added in the map window.
+
 ## 0.3.0 - 2026-12-15
 
 ### Added
