@@ -115,7 +115,7 @@ function distanceToSegment2([px, py], [ax, ay], [bx, by]) {
 }
 
 /** Douglas–Peucker: the points of a line that keep it within `tolerance` of where it was. */
-function simplifyLine(points, tolerance) {
+export function simplifyLine(points, tolerance) {
   if (points.length <= 2) return points;
   const keep = new Uint8Array(points.length);
   keep[0] = keep[points.length - 1] = 1;
@@ -215,6 +215,22 @@ function chainSegments(segments) {
 }
 
 /**
+ * A segment as a wall of a scene: cut to the scene and rounded to whole pixels. Null when nothing is left of it, or
+ * when it runs along the scene's edge, which is the edge of the picture and not of anything on the map.
+ * @param {number[]} edge  [x0, y0, x1, y1] in the scene's pixels
+ * @returns {number[]|null}
+ */
+export function sceneSegment(edge, width, height) {
+  const cut = clipSegment(edge, [0, 0, width, height]);
+  if (!cut) return null;
+  const [x0, y0, x1, y1] = cut.map(Math.round);
+  if (x0 === x1 && y0 === y1) return null;
+  if (x0 === x1 && (x0 === 0 || x0 === width)) return null;
+  if (y0 === y1 && (y0 === 0 || y0 === height)) return null;
+  return [x0, y0, x1, y1];
+}
+
+/**
  * Turn the edges of the buildings, in the scene's pixels, into walls.
  * @param {number[][]} edges  [x0, y0, x1, y1]
  * @param {object} options
@@ -225,16 +241,11 @@ function chainSegments(segments) {
  * @returns {number[][]}  walls, [x0, y0, x1, y1] in whole pixels
  */
 export function buildWalls(edges, { width, height, tolerance = 1, minLength = 2 }) {
-  const box = [0, 0, width, height];
   const counts = new Map();
   for (const edge of edges) {
-    const cut = clipSegment(edge, box);
-    if (!cut) continue;
-    const [x0, y0, x1, y1] = cut.map(Math.round);
-    if (x0 === x1 && y0 === y1) continue;
-    // Along the scene's edge: the edge of the picture, not of a building
-    if (x0 === x1 && (x0 === 0 || x0 === width)) continue;
-    if (y0 === y1 && (y0 === 0 || y0 === height)) continue;
+    const wall = sceneSegment(edge, width, height);
+    if (!wall) continue;
+    const [x0, y0, x1, y1] = wall;
     const key = x0 < x1 || (x0 === x1 && y0 < y1) ? `${x0},${y0},${x1},${y1}` : `${x1},${y1},${x0},${y0}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
@@ -287,50 +298,106 @@ export function buildingTiles(map) {
 }
 
 /**
- * The walls of the buildings a map shows, for a scene whose picture covers the bounds.
+ * The walls of the buildings in a map's tiles, for a scene whose picture covers the bounds.
+ * @param {object[]} tiles  as buildingTiles gives them
+ * @param {object} [options]
+ * @param {(ring: number[][]) => boolean} [options.skip]  whether to leave out a building, given its outline in the
+ *   scene's pixels: a roof or a carport, which has no walls
  * @returns {number[][]}  [x0, y0, x1, y1] in the scene's pixels, from its top left corner
  */
-export function wallsFromMap(map, bounds, width, height) {
+export function wallsFromTiles(tiles, bounds, width, height, { skip = null } = {}) {
   const edges = [];
-  for (const tile of buildingTiles(map)) {
+  for (const tile of tiles) {
     const toScene = tileToScene(tile, bounds, width, height);
-    for (const [x0, y0, x1, y1] of tileEdges(tile.rings, tile.extent)) {
+    const rings = skip ? tile.rings.filter(ring => !skip(ring.map(p => toScene(p.x, p.y)))) : tile.rings;
+    for (const [x0, y0, x1, y1] of tileEdges(rings, tile.extent)) {
       edges.push([...toScene(x0, y0), ...toScene(x1, y1)]);
     }
   }
   const metres = metresPerPixel(bounds, width);
-  return buildWalls(edges, {
-    width,
-    height,
-    tolerance: Math.max(0.75, TOLERANCE_METRES / metres),
-    minLength: MIN_METRES / metres
-  });
+  return buildWalls(edges, { width, height, tolerance: wallTolerance(metres), minLength: MIN_METRES / metres });
 }
 
-/** Whether a wall is one this module made from the buildings. */
-export function isBuildingWall(wall) {
-  return !!wall?.flags?.[MODULE_ID]?.building;
+/** How far, in pixels, a simplified wall may stray from the outline it follows, on a scene of this scale. */
+export function wallTolerance(metresPerPixel) {
+  return Math.max(0.75, TOLERANCE_METRES / metresPerPixel);
+}
+
+/** The walls of the buildings a map shows, for a scene whose picture covers the bounds. */
+export function wallsFromMap(map, bounds, width, height, options) {
+  return wallsFromTiles(buildingTiles(map), bounds, width, height, options);
+}
+
+/* -------------------------------------------- */
+/*  Walls on the scene                          */
+/* -------------------------------------------- */
+
+/** CONST.EDGE_SENSE_TYPES: NONE, LIMITED, NORMAL. */
+const NONE = 0,
+  LIMITED = 10,
+  NORMAL = 20;
+
+/**
+ * What each kind of wall the module makes blocks: buildings, the doors in them and high garden walls block all;
+ * fences and low walls only movement; hedges movement, and sight and light in part.
+ */
+export const WALL_KINDS = {
+  building: { move: NORMAL, sight: NORMAL, light: NORMAL, sound: NORMAL },
+  door: { move: NORMAL, sight: NORMAL, light: NORMAL, sound: NORMAL },
+  wall: { move: NORMAL, sight: NORMAL, light: NORMAL, sound: NORMAL },
+  "low-wall": { move: NORMAL, sight: NONE, light: NONE, sound: NONE },
+  fence: { move: NORMAL, sight: NONE, light: NONE, sound: NONE },
+  hedge: { move: NORMAL, sight: LIMITED, light: LIMITED, sound: NONE }
+};
+
+/** CONST.WALL_DOOR_TYPES.DOOR and CONST.WALL_DOOR_STATES.LOCKED. */
+const DOOR = 1,
+  LOCKED_STATE = 2;
+
+/** Whether a wall is one this module made: from the buildings, or from OpenStreetMap's walls, fences and doors. */
+export function isMadeWall(wall) {
+  const flags = wall?.flags?.[MODULE_ID];
+  return !!(flags?.made || flags?.building);
+}
+
+/** The kind of wall the module made, as WALL_KINDS names it; null for one drawn by hand. Walls of 0.4.0 are buildings. */
+export function madeKind(wall) {
+  const flags = wall?.flags?.[MODULE_ID];
+  return flags?.made ?? (flags?.building ? "building" : null);
 }
 
 /**
- * Put the walls of the buildings on a scene, in place of those the module made before; walls drawn by hand stay.
- * With no walls, only those the module made are removed. The walls block movement, sight, light and sound.
+ * A wall's data for the scene.
+ * @param {number[]|{c: number[], kind?: string, door?: boolean, locked?: boolean}} wall  [x0, y0, x1, y1], or a
+ *   wall of a kind, which may be a door, in the scene's pixels from its top left corner
+ * @param {number} ox  where the scene's picture starts, after its padding
+ * @param {number} oy
+ */
+export function wallData(wall, ox = 0, oy = 0) {
+  const { c, kind = "building", door = false, locked = false } = Array.isArray(wall) ? { c: wall } : wall;
+  const [x0, y0, x1, y1] = c;
+  return {
+    c: [x0 + ox, y0 + oy, x1 + ox, y1 + oy],
+    ...(WALL_KINDS[kind] ?? WALL_KINDS.building),
+    ...(door ? { door: DOOR, ds: locked ? LOCKED_STATE : 0 } : {}),
+    flags: { [MODULE_ID]: { made: kind } }
+  };
+}
+
+/**
+ * Put the module's walls on a scene, in place of those it made before; walls drawn by hand stay. With no walls, only
+ * those the module made are removed.
  * @param {Scene} scene
- * @param {number[][]|null} walls  [x0, y0, x1, y1] in the scene's pixels, from its top left corner
- * @returns {Promise<number>}  how many walls the scene has from the buildings now
+ * @param {Array<number[]|object>|null} walls  as wallData takes them
+ * @returns {Promise<number>}  how many walls the module made on the scene
  */
 export async function replaceBuildingWalls(scene, walls) {
-  const old = scene.walls.filter(isBuildingWall).map(w => w.id);
+  const old = scene.walls.filter(isMadeWall).map(w => w.id);
   if (old.length) await scene.deleteEmbeddedDocuments("Wall", old);
   if (!walls?.length) return 0;
   // The scene's picture starts after its padding
   const d = scene.dimensions ?? {};
-  const ox = d.sceneX ?? 0,
-    oy = d.sceneY ?? 0;
-  const data = walls.map(([x0, y0, x1, y1]) => ({
-    c: [x0 + ox, y0 + oy, x1 + ox, y1 + oy],
-    flags: { [MODULE_ID]: { building: true } }
-  }));
+  const data = walls.map(wall => wallData(wall, d.sceneX ?? 0, d.sceneY ?? 0));
   for (let i = 0; i < data.length; i += 2000) {
     await scene.createEmbeddedDocuments("Wall", data.slice(i, i + 2000));
   }

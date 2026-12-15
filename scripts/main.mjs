@@ -1,7 +1,9 @@
 import { loc, MODULE_ID, SIZES } from "./constants.mjs";
 import { MapDialog } from "./map-dialog.mjs";
+import { registerExtrasSettings } from "./osm-extras.mjs";
 import { registerPinLayer, removeOldPinNotes } from "./pin-layer.mjs";
 import * as pinSets from "./pin-sets.mjs";
+import { registerSearchSettings } from "./place-search.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
 import { registerTypeFilter } from "./type-filter.mjs";
 
@@ -25,6 +27,8 @@ Hooks.once("init", () => {
     type: String,
     default: ""
   });
+  registerExtrasSettings();
+  registerSearchSettings();
   game.settings.register(MODULE_ID, "lastView", { scope: "client", config: false, type: Object, default: {} });
 
   registerTypeFilter();

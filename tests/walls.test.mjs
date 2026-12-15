@@ -4,11 +4,14 @@ import {
   buildingTiles,
   buildWalls,
   clipSegment,
-  isBuildingWall,
+  isMadeWall,
+  madeKind,
   replaceBuildingWalls,
   tileEdges,
   tileToScene,
+  WALL_KINDS,
   WALLS_MAX_METRES,
+  wallData,
   wallsAllowed,
   wallsFromMap
 } from "../scripts/walls.mjs";
@@ -264,24 +267,27 @@ describe("replaceBuildingWalls", () => {
       createEmbeddedDocuments: vi.fn(async (_type, data) => data)
     };
   }
-  const made = { id: "made", flags: { [MODULE_ID]: { building: true } } };
+  const made = { id: "made", flags: { [MODULE_ID]: { made: "fence" } } };
+  const old = { id: "old", flags: { [MODULE_ID]: { building: true } } };
   const drawn = { id: "drawn", flags: {} };
 
   it("replaces the walls it made and keeps those drawn by hand, placed after the scene's padding", async () => {
-    const scene = fakeScene([made, drawn]);
+    const scene = fakeScene([made, old, drawn]);
     expect(await replaceBuildingWalls(scene, [[0, 0, 10, 0]])).toBe(1);
-    expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith("Wall", ["made"]);
+    expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith("Wall", ["made", "old"]);
     const [type, data] = scene.createEmbeddedDocuments.mock.calls[0];
     expect(type).toBe("Wall");
-    expect(data).toEqual([{ c: [100, 50, 110, 50], flags: { [MODULE_ID]: { building: true } } }]);
-    expect(isBuildingWall(data[0])).toBe(true);
-    expect(isBuildingWall(drawn)).toBe(false);
+    expect(data).toEqual([
+      { c: [100, 50, 110, 50], ...WALL_KINDS.building, flags: { [MODULE_ID]: { made: "building" } } }
+    ]);
+    expect(isMadeWall(data[0])).toBe(true);
+    expect(isMadeWall(drawn)).toBe(false);
   });
 
   it("only takes its walls away when there are none to make", async () => {
-    const scene = fakeScene([made, drawn]);
+    const scene = fakeScene([made, old, drawn]);
     expect(await replaceBuildingWalls(scene, null)).toBe(0);
-    expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith("Wall", ["made"]);
+    expect(scene.deleteEmbeddedDocuments).toHaveBeenCalledWith("Wall", ["made", "old"]);
     expect(scene.createEmbeddedDocuments).not.toHaveBeenCalled();
   });
 
@@ -291,5 +297,26 @@ describe("replaceBuildingWalls", () => {
     expect(await replaceBuildingWalls(scene, walls)).toBe(4500);
     expect(scene.deleteEmbeddedDocuments).not.toHaveBeenCalled();
     expect(scene.createEmbeddedDocuments.mock.calls.map(([, data]) => data.length)).toEqual([2000, 2000, 500]);
+  });
+});
+
+describe("the kinds of walls", () => {
+  it("knows the walls of 0.4.0 as buildings", () => {
+    expect(madeKind({ flags: { [MODULE_ID]: { building: true } } })).toBe("building");
+    expect(madeKind({ flags: { [MODULE_ID]: { made: "hedge" } } })).toBe("hedge");
+    expect(madeKind({ flags: {} })).toBeNull();
+  });
+
+  it("gives each kind what it blocks", () => {
+    expect(wallData({ c: [0, 0, 5, 0], kind: "fence" })).toMatchObject({ move: 20, sight: 0, light: 0, sound: 0 });
+    expect(wallData({ c: [0, 0, 5, 0], kind: "hedge" })).toMatchObject({ move: 20, sight: 10, light: 10 });
+    expect(wallData({ c: [0, 0, 5, 0], kind: "unknown" })).toMatchObject({ sight: 20 });
+  });
+
+  it("makes doors, closed or locked", () => {
+    const door = wallData({ c: [0, 0, 5, 0], kind: "door", door: true }, 10, 20);
+    expect(door).toMatchObject({ c: [10, 20, 15, 20], door: 1, ds: 0, flags: { [MODULE_ID]: { made: "door" } } });
+    expect(wallData({ c: [0, 0, 5, 0], kind: "wall", door: true, locked: true })).toMatchObject({ door: 1, ds: 2 });
+    expect(wallData([0, 0, 5, 0])).not.toHaveProperty("door");
   });
 });

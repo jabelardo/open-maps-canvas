@@ -4,19 +4,42 @@
 // pin set), and can draw the scene again with what was changed.
 import { BASE_WIDTH, esc, iconPath, isMapScene, loc, MODULE_ID, SIZES, STYLES } from "./constants.mjs";
 import { formatDistance, metresAcross, zoomForWidth } from "./geo.mjs";
+import {
+  describeSquare,
+  fitSquare,
+  MAX_SQUARE_PX,
+  MIN_SQUARE_PX,
+  squareFits,
+  squareOf,
+  squarePixels,
+  systemSquare
+} from "./grid.mjs";
 import { editPin } from "./pin-editor.mjs";
 import * as sets from "./pin-sets.mjs";
+import { formatCoordinates, PlaceFinder } from "./place-search.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
 import { FILTER_HOOK, hiddenTypes, onTypeClick, typeButtonsHtml, typeShown } from "./type-filter.mjs";
-import { isBuildingWall, WALLS_MAX_METRES, wallsAllowed } from "./walls.mjs";
+import { isMadeWall, WALLS_MAX_METRES, wallsAllowed } from "./walls.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
+
+/** Keys the grid's list answers to, kept from Foundry, which would pan the canvas or close the window. */
+const LIST_KEYS = new Set(["ArrowDown", "ArrowUp", "Escape", "Home", "End"]);
 
 /**
  * Where the window starts the first time. A view's zoom is the zoom of the 1920 px wide page a scene is drawn from, so
  * the window shows the same page at any size: a larger window shows the same map larger, not more of it.
  */
-const DEFAULT_VIEW = { center: [-66.9036, 10.4806], pageZoom: 12, styleKey: "liberty", setId: null, walls: false };
+const DEFAULT_VIEW = {
+  center: [-66.9036, 10.4806],
+  pageZoom: 12,
+  styleKey: "liberty",
+  setId: null,
+  walls: false,
+  grid: "none",
+  // The square for tokens, {distance, units}; none for the game system's
+  square: null
+};
 
 function reportError(err) {
   console.error(err);
@@ -93,6 +116,12 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #selected = new Set();
   /** Whether the map is small enough for walls, as the window shows it now. */
   #wallsOk = false;
+  /** The square for tokens on the scene, in its pixels, at the window's zoom and the scene's size. */
+  #squarePx = 0;
+  /** The question whether to draw the map at a scale the squares fit, while it is asked. */
+  #fitting = null;
+  /** The grid's box as it was last left: the square chosen, or empty for none. */
+  #chosenGrid = "";
 
   /* -------------------------------------------- */
 
@@ -139,7 +168,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       pageZoom: hasView ? made.zoom : last.pageZoom,
       styleKey: made?.styleKey ?? last.styleKey,
       setId: flags.setId ?? null,
-      walls: !!made?.walls
+      walls: !!made?.walls,
+      grid: made?.grid === "square" ? "square" : "none",
+      square: made?.square ?? null
     };
     // A scene from a dataset module may have only its edges
     if (!hasView) this.#pending = flags.bounds;
@@ -206,6 +237,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       zoom: this.#windowZoom(),
       // The window resizes the map itself, keeping the page it shows
       trackResize: false,
+      attributionControl: { compact: true },
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false
@@ -213,8 +245,19 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#map.touchZoomRotate.disableRotation();
     this.#map.keyboard.disableRotation();
     this.#map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    this.#map.addControl(new PlaceFinder({ onPin: at => this.#editPin(null, at).catch(reportError) }), "top-right");
+    // The map's credit starts folded, as an ⓘ button, to leave the view clear; each scene's picture carries it in full
+    this.#map.once("idle", () =>
+      holder.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show")
+    );
     this.#map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     this.#map.on("moveend", () => this.#onMove());
+    this.#map.on("move", () => this.#refreshGrid());
+    // The squares the scene will have, drawn over the map, under its pins
+    const preview = document.createElement("div");
+    preview.className = "omc-grid-preview";
+    preview.hidden = true;
+    this.#map.getCanvas().after(preview);
     this.#map.on("contextmenu", event => this.#editPin(null, event.lngLat).catch(reportError));
     this.#map.on("error", event => console.warn(`${MODULE_ID} |`, event.error ?? event));
     this.#place();
@@ -234,9 +277,21 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       // A scene's size changes when it is drawn again; for new scenes it is the world's setting
       if (this.#sceneId) this.#size = event.target.value;
       else game.settings.set(MODULE_ID, "sceneSize", event.target.value);
+      // The same map on a larger scene has larger squares; the setting is saved after this
+      this.#refreshGrid(event.target.value);
     });
+    this.#setUpGrid(root.querySelector(".omc-grid"));
     root.querySelector("input[name=walls]").addEventListener("change", event => {
       this.view.walls = event.target.checked;
+    });
+    root.querySelector(".omc-coords").addEventListener("click", () => {
+      const c = this.#map?.getCenter();
+      if (!c) return;
+      const text = formatCoordinates(c.lat, c.lng);
+      game.clipboard
+        .copyPlainText(text)
+        .then(() => ui.notifications.info(loc("Find.Copied", { coords: text })))
+        .catch(reportError);
     });
     root.querySelector(".omc-search").addEventListener("input", () => this.#filterList());
     root
@@ -332,8 +387,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Keep where the map is for the next new scene; not its set, which belongs to the scene it was made for. */
   #saveView() {
     if (this.#map) this.#onMove();
-    const { center, pageZoom, styleKey, walls } = this.view;
-    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey, walls });
+    const { center, pageZoom, styleKey, walls, grid, square } = this.view;
+    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey, walls, grid, square });
   }
 
   #onMove() {
@@ -346,10 +401,186 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const across = metresAcross(bounds);
     const el = this.element?.querySelector(".omc-coords");
     if (el) {
-      el.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · z${this.view.pageZoom.toFixed(2)} · ${formatDistance(across)}`;
+      el.textContent = `${formatCoordinates(c.lat, c.lng)} · z${this.view.pageZoom.toFixed(2)} · ${formatDistance(across)}`;
     }
     this.#wallsOk = wallsAllowed(bounds);
     this.#refreshWalls(across);
+    this.#refreshGrid();
+  }
+
+  /** The square for tokens: the one chosen in the window, or the game system's. */
+  #square() {
+    return squareOf(this.view.square) ?? systemSquare();
+  }
+
+  /** The grid as its box shows it: the side of the square, or nothing for no grid. */
+  #gridText() {
+    return this.view.grid === "square" ? describeSquare(this.#square()) : "";
+  }
+
+  /** Squares of this side for the scene, or no grid for none. */
+  #takeSquare(square) {
+    this.view.grid = square ? "square" : "none";
+    this.view.square = square ? { distance: square.distance, units: square.units } : null;
+  }
+
+  /**
+   * The grid's box: the side of a square for tokens, typed or chosen from its list; empty, or not a square, no grid.
+   * The squares on the map follow what is typed. Leaving the box chooses what it holds.
+   */
+  #setUpGrid(grid) {
+    const input = grid.querySelector("input");
+    const list = grid.querySelector(".omc-grid-list");
+    const buttons = [...list.querySelectorAll("button")];
+    const open = on => {
+      list.hidden = !on;
+      input.setAttribute("aria-expanded", String(on));
+      const text = this.#gridText();
+      for (const button of buttons) button.classList.toggle("omc-active", button.dataset.square === text);
+    };
+    input.value = this.#chosenGrid = this.#gridText();
+    input.addEventListener("input", () => {
+      this.#takeSquare(squareOf(input.value));
+      this.#refreshGrid();
+    });
+    input.addEventListener("change", () => this.#chooseGrid(input));
+    input.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        // Enter leaves the box, which chooses what it holds
+        event.preventDefault();
+        open(false);
+        input.blur();
+      } else if (event.key === "ArrowDown") {
+        event.preventDefault();
+        open(true);
+        (buttons.find(b => b.classList.contains("omc-active")) ?? buttons[0]).focus();
+      } else if (event.key === "Escape" && !list.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        open(false);
+      }
+    });
+    const arrow = grid.querySelector(".omc-grid-open");
+    arrow.addEventListener("click", () => {
+      open(list.hidden);
+      input.focus();
+    });
+    // A click on the arrow or the list keeps the focus in the box, so that what is typed is not chosen before it
+    for (const el of [arrow, list]) el.addEventListener("mousedown", event => event.preventDefault());
+    list.addEventListener("click", event => {
+      const button = event.target.closest("button[data-square]");
+      if (!button) return;
+      input.value = button.dataset.square;
+      open(false);
+      input.focus();
+      this.#chooseGrid(input);
+    });
+    list.addEventListener("keydown", event => {
+      if (!LIST_KEYS.has(event.key)) return;
+      // Kept from Foundry, which would pan the canvas or close the window
+      event.preventDefault();
+      event.stopPropagation();
+      const at = buttons.indexOf(document.activeElement);
+      if (event.key === "Escape" || (event.key === "ArrowUp" && at <= 0)) {
+        open(false);
+        return input.focus();
+      }
+      const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 }[event.key];
+      buttons[Math.min(buttons.length - 1, next)]?.focus();
+    });
+    grid.addEventListener("focusout", event => {
+      if (!grid.contains(event.relatedTarget)) open(false);
+    });
+  }
+
+  /**
+   * What the grid's box holds is chosen: a square, written as the module writes squares, with the map offered at a
+   * scale it fits; or no grid, for an empty box or one that holds no square, which is told.
+   */
+  #chooseGrid(input) {
+    const text = input.value.trim();
+    const square = squareOf(text);
+    if (text && !square) ui.notifications.warn(loc("Grid.Bad", { value: text }));
+    this.#takeSquare(square);
+    input.value = this.#gridText();
+    this.#refreshGrid();
+    if (input.value === this.#chosenGrid) return;
+    this.#chosenGrid = input.value;
+    if (square) this.#fitSquares().catch(reportError);
+  }
+
+  /**
+   * With squares for tokens, the grid says how large a square would be on the scene, or that the map is too far or
+   * too close for it, and the map shows the squares. They follow the map as it zooms, and the scene's size.
+   * @param {string} [size]  the scene's size, as a key of SIZES, when it has just been chosen
+   */
+  #refreshGrid(size = this.size) {
+    const grid = this.element?.querySelector(".omc-grid");
+    if (!grid || !this.#map || !this.#width()) return;
+    const square = this.#square();
+    const [width] = SIZES[size] ?? SIZES["3840x2160"];
+    const b = this.#map.getBounds();
+    const bounds = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+    const px = squarePixels(bounds, width, square.metres);
+    this.#squarePx = px;
+    const ok = squareFits(px);
+    const far = px < MIN_SQUARE_PX;
+    const squares = this.view.grid === "square";
+    grid.classList.toggle("omc-unavailable", squares && !ok);
+    const measure = grid.querySelector(".omc-grid-px");
+    measure.hidden = !squares;
+    measure.textContent = ok ? `${Math.round(px)} px` : loc(far ? "Grid.ZoomIn" : "Grid.ZoomOut");
+    // Why a map is too far or too close, beside the box: a tooltip over it would hide its list
+    const data = { px: Math.round(px), min: MIN_SQUARE_PX, max: MAX_SQUARE_PX };
+    if (ok) delete measure.dataset.tooltip;
+    else measure.dataset.tooltip = loc(far ? "Grid.TooFar" : "Grid.TooClose", data);
+    const preview = this.element.querySelector(".omc-grid-preview");
+    if (!preview) return;
+    const shown = (px * this.#width()) / width;
+    preview.hidden = !squares || shown < 4;
+    preview.style.backgroundSize = `${shown}px ${shown}px`;
+  }
+
+  /**
+   * With squares chosen on a map too far or too close for tokens, offer to draw the map at the nearest scale where
+   * they fit, and zoom the window's map to it, keeping its centre. The scene keeps its size in pixels: it covers less
+   * ground, or more.
+   * @returns {Promise<boolean>}  whether the squares fit now
+   */
+  #fitSquares() {
+    // Asked once at a time: a click on Make that leaves the grid's box asks for both
+    this.#fitting ??= this.#askToFit().finally(() => {
+      this.#fitting = null;
+    });
+    return this.#fitting;
+  }
+
+  async #askToFit() {
+    const px = this.#squarePx;
+    if (this.view.grid !== "square" || !this.#map || !(px > 0) || squareFits(px)) return true;
+    const fit = fitSquare(px);
+    const square = describeSquare(this.#square());
+    const b = this.#map.getBounds();
+    const across = metresAcross({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+    const ok = await DialogV2.confirm({
+      window: { title: loc("Grid.Fit.Title") },
+      content: `<p>${esc(
+        loc("Grid.Fit.Content", {
+          square,
+          px: Math.round(px),
+          min: MIN_SQUARE_PX,
+          max: MAX_SQUARE_PX,
+          fit,
+          now: formatDistance(across),
+          after: formatDistance((across * px) / fit)
+        })
+      )}</p>`,
+      rejectClose: false
+    });
+    if (!ok || !this.#map) return false;
+    this.#map.jumpTo({ zoom: this.#map.getZoom() + Math.log2(fit / px) });
+    this.#onMove();
+    return true;
   }
 
   /**
@@ -499,10 +730,11 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /* -------------------------------------------- */
 
   /** Open the pin form. The first pin of a scene with a set of its own makes that set. */
-  async #editPin(pinId, lngLat = null) {
+  /** Edit a pin, or add one at a point, {lat, lng} and maybe a `label` to start with. */
+  async #editPin(pinId, at = null) {
     const set = this.set ?? (await this.#makeOwnSet());
     if (!set) return;
-    return editPin(set.id, pinId, lngLat);
+    return editPin(set.id, pinId, at);
   }
 
   /**
@@ -703,7 +935,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       zoom: zoomForWidth(this.#map.getZoom(), this.#width(), BASE_WIDTH),
       width,
       height,
-      walls: this.#withWalls()
+      walls: this.#withWalls(),
+      grid: this.view.grid === "square" ? "square" : "none",
+      square: this.view.grid === "square" ? (this.view.square ?? null) : null
     };
   }
 
@@ -714,17 +948,23 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** What the scene will be made with: its pins, and its walls when it gets them, or loses those it had. */
   #madeWithHtml(set) {
-    let walls = "";
-    if (this.#withWalls()) walls = loc("Walls.With");
-    else if (this.scene?.walls.some(isBuildingWall)) walls = loc("Walls.Removed");
-    return `<p class="hint">${esc(this.#setHint(set))}</p>${walls ? `<p class="hint">${esc(walls)}</p>` : ""}`;
+    const hints = [this.#setHint(set)];
+    if (this.view.grid === "square") {
+      hints.push(loc("Grid.With", { square: describeSquare(this.#square()), px: Math.round(this.#squarePx) }));
+    }
+    if (this.#withWalls()) hints.push(loc("Walls.With"));
+    else if (this.scene?.walls.some(isMadeWall)) hints.push(loc("Walls.Removed"));
+    return hints.map(h => `<p class="hint">${esc(h)}</p>`).join("");
   }
 
-  /** The scene is ready; with walls, how many. */
+  /** The scene is ready; with walls, how many, and how many of them are doors. */
   #reportDone(scene) {
-    const walls = scene.walls.filter(isBuildingWall).length;
+    const made = scene.walls.filter(isMadeWall);
+    const doors = made.filter(w => w.door).length;
     ui.notifications.info(
-      walls ? loc("Generate.DoneWalls", { name: scene.name, count: walls }) : loc("Generate.Done", { name: scene.name })
+      made.length
+        ? loc("Generate.DoneWalls", { name: scene.name, count: made.length, doors })
+        : loc("Generate.Done", { name: scene.name })
     );
   }
 
@@ -765,6 +1005,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onGenerate() {
+    if (!(await this.#fitSquares())) return;
     const set = this.set;
     // A set's first scene is named after it; its next ones are numbered
     const made = set ? game.scenes.filter(s => s.flags?.[MODULE_ID]?.setId === set.id).length : 0;
@@ -789,6 +1030,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onUpdateScene() {
     const scene = this.scene;
     if (!scene) return ui.notifications.warn(loc("Update.Gone"));
+    if (!(await this.#fitSquares())) return;
     const set = this.set;
     const ok = await DialogV2.confirm({
       window: { title: loc("Update.Label") },

@@ -71,7 +71,7 @@ export function installFoundry({ isGM = true } = {}) {
 
   globalThis.Hooks = { on: vi.fn(), once: vi.fn(), callAll: vi.fn(), call: vi.fn(() => true) };
   globalThis.CONST = {
-    GRID_TYPES: { GRIDLESS: 0 },
+    GRID_TYPES: { GRIDLESS: 0, SQUARE: 1 },
     TEXT_ANCHOR_POINTS: { BOTTOM: 1 },
     USER_ROLES: { PLAYER: 1, TRUSTED: 2, ASSISTANT: 3, GAMEMASTER: 4 }
   };

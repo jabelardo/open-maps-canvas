@@ -3,6 +3,38 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Doors, garden walls and fences** from OpenStreetMap for scenes with walls: a door at each entrance of a
+  building, locked when it is mapped so; garden walls, fences and hedges, each blocking what it should, with a door
+  for each gate and a gap for each opening; and no walls for roofs and carports. They come from an Overpass API
+  server, asked while the picture is drawn; the answer is kept on the scene. Several servers are tried in turn, and
+  when none answers the scene still gets the walls of its buildings, with a warning.
+- The setting **OpenStreetMap servers for doors and fences**.
+- **Find a place** by its name or its coordinates, with the box in the corner of the map window's map. Names come
+  from OpenStreetMap's Nominatim, asked on Enter, those near the map first; coordinates are read in decimal degrees,
+  in degrees, minutes and seconds, or from a link of Google Maps or OpenStreetMap. The place is marked, and a click
+  on the mark adds a pin there, named after it. The setting **Place search server** changes or turns off Nominatim.
+- Click the coordinates in the map window's bar to copy them.
+- **Squares for tokens**: **Grid** in the map window's bar is the side of a square, such as 2 m or 5 ft, typed or
+  chosen from its list, for games that measure in squares of their own, whatever their Foundry system says; empty,
+  the scene has no grid, as before. The map is drawn at the scale that makes a square a whole number of pixels, so
+  that a token of one square is as large as a person on the map. The window shows how large a square will be, and
+  draws the squares over its map. Tokens need squares of 40 to 300 px: on a map too far or too close, the window asks
+  whether to draw it at the nearest scale where they fit. The scene keeps its square. `grid` and `square` in
+  `createMapScene` and `regenerateScene`.
+
+### Changed
+
+- The box in the map window's bar is now **Walls and doors**. The notice when a scene is ready says how many of
+  its walls are doors.
+- The map's credit in the map window starts folded, as an ⓘ button, to leave the view clear; the picture of each
+  scene still carries it in full.
+- The module's walls carry the flag `made`, the kind of wall, in place of `building`; walls of 0.4.0 are still
+  known as the module's.
+
 ## 0.4.0 - 2026-12-15
 
 ### Added

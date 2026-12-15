@@ -6,7 +6,7 @@ import * as sets from "./pin-sets.mjs";
  * Edit a pin of a set, or make a new one at a point.
  * @param {string} setId
  * @param {string|null} pinId               the pin to edit; null for a new pin
- * @param {{lat: number, lng: number}} [at]  where a new pin goes
+ * @param {{lat: number, lng: number, label?: string}} [at]  where a new pin goes, and the name it starts with
  * @returns {Promise<object|"deleted"|null>}  the pin as saved, "deleted", or null when nothing changed
  */
 export async function editPin(setId, pinId, at = null) {
@@ -15,7 +15,7 @@ export async function editPin(setId, pinId, at = null) {
   const existing = pinId ? set.pins.find(p => p.id === pinId) : null;
   if (pinId && !existing) return null;
   if (!existing && !at) return null;
-  const pin = existing ?? sets.normalizePin({ lat: at.lat.toFixed(6), lng: at.lng.toFixed(6), label: "" });
+  const pin = existing ?? sets.normalizePin({ lat: at.lat.toFixed(6), lng: at.lng.toFixed(6), label: at.label ?? "" });
 
   const option = (value, label, current) =>
     `<option value="${esc(value)}" ${value === (current ?? "") ? "selected" : ""}>${esc(label)}</option>`;

@@ -26,7 +26,7 @@
       "ImportFile": "Import a set from a file",
       "Export": "Export the set to a file",
       "Delete": "Delete the set",
-      "Own": "A new set of its own",
+      "Own": "A new set",
       "NeedOne": "Make or import a pin set first.",
       "Name": "Name",
       "RegionHint": "The set is attached to the region the map shows now.",
@@ -103,20 +103,50 @@
       "DefaultName": "Map",
       "Name": "Scene name",
       "WithSet": "With the pins of «{name}» that the map shows. The set's other scenes share them.",
-      "OwnSet": "With a new pin set of its own, named after the scene. Its pins show on no other scene.",
+      "OwnSet": "With a new pin set, named after the scene. Its pins show on no other scene.",
       "Working": "Drawing the map…",
       "Done": "The scene «{name}» is ready.",
-      "DoneWalls": "The scene «{name}» is ready, with {count} walls from its buildings.",
+      "DoneWalls": "The scene «{name}» is ready, with {count} walls, {doors} of them doors.",
       "Failed": "The map could not be drawn: {error}",
       "New": "Make a new scene"
     },
+    "Grid": {
+      "Label": "Grid",
+      "None": "None: ruler in metres",
+      "Empty": "None",
+      "Choose": "Choose a square",
+      "ZoomIn": "zoom in",
+      "ZoomOut": "zoom out",
+      "Hint": "The side of a square for tokens, as your game measures it, such as 1.5 m or 5 ft: type it, or choose it from the list. A token of one square is as large as a person on the map, and the map is drawn a little closer or farther, so that the squares lie true on it. Empty, no grid: the ruler measures in metres.",
+      "Bad": "«{value}» is not a square the module understands, such as 1.5 m or 5 ft: the scene has no grid.",
+      "TooFar": "Squares would be {px} px on the scene; tokens need {min} px or more. Zoom in, or choose a larger scene.",
+      "TooClose": "Squares would be {px} px on the scene; tokens need {max} px or less. Zoom out, or choose a smaller scene.",
+      "Fit": {
+        "Title": "Squares for tokens",
+        "Content": "Squares of {square} would be {px} px on this scene, and tokens need squares of {min} to {max} px. Draw the map at the scale of {fit} px squares? The scene will cover {after} across instead of {now}."
+      },
+      "With": "With squares of {square} for tokens, {px} px each."
+    },
     "Walls": {
-      "Label": "Walls from buildings",
+      "Label": "Walls and doors",
       "ZoomIn": "Walls: zoom in",
-      "Hint": "Walls along the outlines of the buildings, which block movement and sight; the scene gets token vision. Drawing the scene again makes them again, and keeps the walls drawn by hand.",
-      "TooWide": "The map is {now} across. Walls from buildings are made for maps {max} across or less: zoom in.",
-      "With": "With walls along the buildings, which block sight: the scene gets token vision.",
-      "Removed": "Its walls from the buildings are taken away, and token vision is turned off. Walls drawn by hand stay."
+      "Hint": "Walls along the outlines of the buildings, which block movement and sight, and, from OpenStreetMap, doors at their entrances, and garden walls, fences and hedges with their gates. The scene gets token vision. Drawing the scene again makes them again, and keeps the walls drawn by hand.",
+      "TooWide": "The map is {now} across. Walls are made for maps {max} across or less: zoom in.",
+      "With": "With walls along the buildings, doors at their entrances, and garden walls and fences: the scene gets token vision.",
+      "Removed": "Its walls from the buildings are taken away, and token vision is turned off. Walls drawn by hand stay.",
+      "NoExtras": "No OpenStreetMap server answered: the scene has the walls of its buildings, without doors, garden walls or fences. Drawing it again asks again. ({error})"
+    },
+    "Find": {
+      "Placeholder": "Find a place…",
+      "Hint": "A name, then Enter; or coordinates, such as 10.5061, -66.9146 or 10°30′22″N 66°54′53″W, or a link of Google Maps or OpenStreetMap.",
+      "Searching": "Searching…",
+      "None": "Nothing found for «{query}».",
+      "Failed": "The search failed: {error}",
+      "Off": "Finding places by name is turned off in the module's settings; coordinates still work.",
+      "Credit": "Search by Nominatim, © OpenStreetMap contributors",
+      "AddPin": "{name}: click to add a pin here",
+      "Copy": "Click to copy the coordinates of the centre",
+      "Copied": "Copied: {coords}"
     },
     "Update": {
       "Label": "Update the scene",
@@ -128,6 +158,14 @@
       "SceneSize": {
         "Name": "Scene size",
         "Hint": "Size in pixels of the scenes the module makes. Always 16:9."
+      },
+      "PlaceSearch": {
+        "Name": "Place search server",
+        "Hint": "The search address of a Nominatim server (…/search), with which the map window finds places by name. Left empty, places are found by their coordinates only."
+      },
+      "OverpassServers": {
+        "Name": "OpenStreetMap servers for doors and fences",
+        "Hint": "Overpass API servers asked for the doors, garden walls and fences of scenes with walls, tried in turn; separate them with spaces. {continent} stands for the map's continent. Left empty, no server is asked, and scenes get the walls of their buildings only."
       },
       "CustomStyle": {
         "Name": "Custom map style",

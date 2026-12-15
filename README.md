@@ -20,31 +20,80 @@ https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.js
 ## Use
 
 1. Open the **Open Maps Canvas** group in the scene controls and click **New map scene** (GM only).
-2. Move the map. The view is always 16:9: what it shows is what the scene will show. A larger window shows the
-   same map larger, not more of it.
+2. Move the map, or find a place with the box in its corner. The view is always 16:9: what it shows is what the
+   scene will show. A larger window shows the same map larger, not more of it.
 3. Click **Make a scene**. The scene gets a new pin set of its own, named after it, unless you choose a set in the
    list to share its pins with the scenes already made of it. The image is saved under
    `worlds/<world>/open-maps-canvas/`. Scene size is 1920 × 1080, 2560 × 1440 or 3840 × 2160.
 
-On a map scene, **This scene's map** opens the window with the view, style, size, walls and pin set the scene was
-made with. Change any of them and click **Update the scene** to draw it again: the pins follow the map, and tokens,
-walls drawn by hand, drawings and the rest stay where they are on the canvas. With nothing changed, it draws the
-map again from the latest map data. **Make a new scene** makes another scene of what the window shows.
+On a map scene, **This scene's map** opens the window with the view, style, size, grid, walls and pin set the scene
+was made with. Change any of them and click **Update the scene** to draw it again: the pins follow the map, and
+tokens, walls drawn by hand, drawings and the rest stay where they are on the canvas. With nothing changed, it draws
+the map again from the latest map data. **Make a new scene** makes another scene of what the window shows.
 
-The scene has no grid; its ruler measures in metres or kilometres. When an update changes the scale, the grid keeps
-its type and size and its distance follows.
+### Finding a place
 
-### Walls from buildings
+The box in the corner of the map finds a place by its name, or by its coordinates:
 
-Tick **Walls from buildings** in the window's bar to give the scene walls along the outlines of its buildings. They
+- **A name**, then Enter: the places of that name, those in or near the area the map shows first, from OpenStreetMap's
+  search, Nominatim. The map goes to the first; choose another in the list, with the mouse or the arrow keys.
+  Nominatim is asked only on Enter, as its usage policy asks, and at most once a second.
+- **Coordinates**, read without asking any server: `10.5061, -66.9146`, `10,5061 -66,9146`,
+  `10°30′22″N 66°54′53″W` (O for west, as in Spanish; in German, O is east), `N 10° 30.37′ W 66° 54.88′`, or a link of
+  Google Maps, OpenStreetMap or a `geo:` address, whose zoom is kept.
+
+The place found is marked; click the mark to add a pin there, named after it. Escape clears the box and the mark.
+Click the coordinates in the bar to copy those of the centre of the map. The setting **Place search server** takes
+another Nominatim server, or none: then places are found by their coordinates only.
+
+### The grid, and tokens
+
+**Grid** in the window's bar is the side of a square for tokens: type it, such as `2 m`, `5 ft` or `1,5 m`, or
+choose **1.5 m** or **5 ft** from its list. Games measure in squares of their own: 5 ft in D&D and Pathfinder, 2 m
+in others, whatever their Foundry system says.
+
+- **Empty**, or anything that is not a square (**None: ruler in metres** in the list): no grid is drawn, and the
+  ruler measures in metres or kilometres, at any scale. When an update changes the scale, the grid keeps its type and
+  size and its distance follows.
+- **A square**: squares for tokens, so that a token of one square is as large as a person on the map. Beside the box,
+  the window says how large a square will be on the scene, such as **64 px**, and draws the squares over the map,
+  following what is typed. The map is drawn a little closer or farther, by less than a pixel in a square, so that the
+  squares lie true on it. Tokens need squares of **40 to 300 px**: on a map too far or too close for that, the window
+  says **zoom in** or **zoom out**, and choosing a square, making the scene or updating it asks whether to draw the
+  map at the nearest scale where they fit. The scene keeps its size in pixels, and covers less ground, or more.
+
+The scene keeps its grid, and the next new map starts with the last one chosen. A scene made by a call with
+`grid: "square"` and no `square` gets the game system's (1.5 m for a system that measures in no length).
+
+Squares for tokens make small scenes: on a 3840 × 2160 scene, squares of 2 m and 100 px cover about 77 m across, and
+squares of 50 px about 154 m. That is a street, a square or a building with its yard, with its walls and doors.
+
+### Walls and doors
+
+Tick **Walls and doors** in the window's bar to give the scene walls along the outlines of its buildings. They
 come from the same OpenStreetMap data as the picture, so they lie on the buildings it shows. They block movement,
 sight, light and sound, and the scene gets token vision, lit all over: a token sees down the street, not through
 the houses.
 
+OpenStreetMap also gives the scene what the map's tiles do not have:
+
+- a **door** at each entrance of a building, closed, or locked when the entrance is mapped as locked;
+- **garden walls, fences and hedges**, with a door for each gate and a gap for each opening. A wall blocks
+  everything, a wall lower than 1.2 m and a fence only movement, a hedge movement and, in part, sight and light;
+- **no walls** for roofs and carports, which are open at the sides.
+
+These come from an Overpass API server, asked while the picture is drawn. The answer is kept on the scene, so
+updating it again asks nothing unless the map moves out of it. Public servers are sometimes busy or down: the module
+tries those of the setting **OpenStreetMap servers for doors and fences** in turn, and when none answers the scene
+still gets the walls of its buildings, with a warning. The first server, of dresel.systems, has one server per
+continent (`{continent}` in its address). The main server, overpass-api.de, asks apps that only read the map not to
+use it, so it is not in the list; add it, or a server of your own, if you like. Leave the setting empty to ask no
+server.
+
 - Walls are made for maps **1 km across or less**: a street or a neighbourhood. The bar shows how far the map is
   across; while it is wider, the box is greyed out and says **Walls: zoom in**, and its tooltip says how far.
-- Each building, or each block of buildings that touch, is a solid outline, with no rooms or doors. Where
-  OpenStreetMap has few buildings mapped, there are few walls.
+- Each building, or each block of buildings that touch, is a solid outline, with no rooms. Where OpenStreetMap has
+  few buildings or entrances mapped, there are few walls or doors.
 - **Update the scene** makes the walls again for the new map, and keeps the walls drawn by hand. Untick the box and
   update to take the walls away; token vision is turned off with them.
 
@@ -217,7 +266,10 @@ undeclared name is an error. The unit tests run in Node against a small stand-in
 (`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, where a scene's pins go, the module's
 group in the scene controls, and the pin rules: who sees a pin, what its card tells each user and where the card goes,
 what a click and a double click do for the GM and for a player, moving pins, showing or hiding them, and the filter
-by type; also the grid of a scene drawn again, and how building outlines become walls. The map window, the image
+by type; also the grid of a scene drawn again, how building outlines become walls, and how OpenStreetMap's
+entrances, barriers and roofs become doors, walls and gaps, asking one server after another; and the reading of
+coordinates and links, the place search, and the squares for tokens: the square chosen, the scale that makes
+it whole pixels, and the grid of a scene drawn again. The map window, the image
 rendering and the drawing of the pins need a browser and are not covered.
 
 ### Releasing
@@ -236,9 +288,12 @@ for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-relea
 
 `game.modules.get("open-maps-canvas").api`: `open()` (or `open({ scene })` for a map scene), `pinSets`,
 `createMapScene(options)`, `regenerateScene(scene, changes)`. The changes may give another `styleKey` and `style`,
-`center`, `zoom` (that of a 1920 px wide page), `width` and `height`, `setId`, and `walls` (true or false; left
-out, the scene keeps what it had). `createMapScene` takes the same, with a `name`. The pins of the scene on the
-canvas are `canvas.openMapsCanvas.markers`. The module's walls carry the flag `flags["open-maps-canvas"].building`.
+`center`, `zoom` (that of a 1920 px wide page), `width` and `height`, `setId`, `walls` (true or false), `grid`
+(`"square"` or `"none"`) and `square` (the side of a square, such as `"2 m"` or `{ distance: 5, units: "ft" }`; the
+game system's when the scene has none); left out, the scene keeps what it had. `createMapScene` takes the same, with a `name`.
+The pins of the scene on the canvas are `canvas.openMapsCanvas.markers`. The module's walls carry the flag
+`flags["open-maps-canvas"].made`, the kind of wall: `building`, `door`, `wall`, `low-wall`, `fence` or `hedge`
+(those of 0.4.0 have `building: true`). The OpenStreetMap answer a scene keeps is its flag `osm`.
 
 ## Credits
 

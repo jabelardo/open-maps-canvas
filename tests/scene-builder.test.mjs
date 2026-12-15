@@ -1,22 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { metresPerPixel } from "../scripts/geo.mjs";
-import { gridFor, scaleChanged, visionChanges } from "../scripts/scene-builder.mjs";
+import { metresPerPixel, pageBounds } from "../scripts/geo.mjs";
+import { squarePixels } from "../scripts/grid.mjs";
+import { chosenSquare, gridChanges, scaleChanged, squaresFor, visionChanges } from "../scripts/scene-builder.mjs";
 
 const CENTRO = { west: -66.94, south: 10.49, east: -66.87, north: 10.52 };
-
-describe("gridFor", () => {
-  it("has no grid and measures 100 pixels in metres, or in kilometres past 1000", () => {
-    const grid = gridFor(CENTRO, 1920);
-    expect(grid).toMatchObject({ type: CONST.GRID_TYPES.GRIDLESS, size: 100, units: "m" });
-    expect(grid.distance).toBeCloseTo(metresPerPixel(CENTRO, 1920) * 100, 0);
-    const wide = { west: -67.4, south: 10.1, east: -66.2, north: 10.7 };
-    expect(gridFor(wide, 1920).units).toBe("km");
-  });
-
-  it("measures the grid size a GM chose", () => {
-    expect(gridFor(CENTRO, 1920, 50).distance).toBeCloseTo(gridFor(CENTRO, 1920).distance / 2, 1);
-  });
-});
 
 describe("scaleChanged", () => {
   it("is false for the same map drawn again, in another style", () => {
@@ -48,5 +35,82 @@ describe("visionChanges", () => {
     expect(visionChanges(true, true)).toEqual({});
     expect(visionChanges(false, false)).toEqual({});
     expect(visionChanges(undefined, false)).toEqual({});
+  });
+});
+
+describe("chosenSquare", () => {
+  it("reads the square a scene is asked for, as text or {distance, units}", () => {
+    expect(chosenSquare("2 m")).toEqual({ distance: 2, units: "m", metres: 2 });
+    expect(chosenSquare({ distance: 5, units: "ft" })).toEqual({ distance: 5, units: "ft", metres: 1.524 });
+  });
+
+  it("is none when none is asked for: the game system's is used", () => {
+    expect(chosenSquare(undefined)).toBeNull();
+    expect(chosenSquare(null)).toBeNull();
+    expect(chosenSquare("")).toBeNull();
+  });
+
+  it("refuses a square not understood", () => {
+    expect(() => chosenSquare("two metres")).toThrow("OMC.Grid.Bad");
+    expect(() => chosenSquare({ distance: 2, units: "hexes" })).toThrow("OMC.Grid.Bad");
+  });
+});
+
+describe("squaresFor", () => {
+  const CENTRE = [-66.9146, 10.5061];
+
+  it("is nothing for a scene with no grid", () => {
+    expect(squaresFor("none", CENTRE, 20, 3840)).toBeNull();
+  });
+
+  it("draws the map a little closer or farther, so that a square is a whole number of pixels", () => {
+    game.system = { grid: { distance: 5, units: "ft" } };
+    const squares = squaresFor("square", CENTRE, 20, 3840);
+    expect(Number.isInteger(squares.size)).toBe(true);
+    expect(Math.abs(squares.zoom - 20)).toBeLessThan(0.05);
+    const px = squarePixels(pageBounds(CENTRE, squares.zoom, 1920, 1080), 3840, 5 * 0.3048);
+    expect(px).toBeCloseTo(squares.size, 6);
+    expect(squares.square).toEqual({ distance: 5, units: "ft", metres: 1.524 });
+  });
+
+  it("takes the square chosen in the map window, 2 m in some games, whatever the system says", () => {
+    game.system = { grid: { distance: 5, units: "ft" } };
+    const square = { distance: 2, units: "m", metres: 2 };
+    const squares = squaresFor("square", CENTRE, 20.5, 3840, square);
+    expect(squares.square).toBe(square);
+    const px = squarePixels(pageBounds(CENTRE, squares.zoom, 1920, 1080), 3840, 2);
+    expect(px).toBeCloseTo(squares.size, 6);
+  });
+
+  it("refuses a map too far, or too close, for tokens", () => {
+    expect(() => squaresFor("square", CENTRE, 15, 3840)).toThrow("OMC.Grid.TooFar");
+    expect(() => squaresFor("square", CENTRE, 24, 3840)).toThrow("OMC.Grid.TooClose");
+  });
+});
+
+describe("gridChanges", () => {
+  const closer = { west: -66.92, south: 10.5, east: -66.89, north: 10.513 };
+  const base = { oldBounds: CENTRO, oldWidth: 3840, bounds: closer, width: 3840, size: 100 };
+
+  it("sets squares whole", () => {
+    const squares = { size: 64, square: { distance: 5, units: "ft", metres: 1.524 } };
+    expect(gridChanges({ ...base, had: "none", squares })).toEqual({
+      "grid.type": CONST.GRID_TYPES.SQUARE,
+      "grid.size": 64,
+      "grid.distance": 5,
+      "grid.units": "ft"
+    });
+  });
+
+  it("gives the ruler back to a scene that loses its squares", () => {
+    const changes = gridChanges({ ...base, had: "square", squares: null, size: 64 });
+    expect(changes).toMatchObject({ "grid.type": CONST.GRID_TYPES.GRIDLESS, "grid.size": 100, "grid.units": "m" });
+  });
+
+  it("otherwise keeps the grid, its distance following the scale", () => {
+    const changes = gridChanges({ ...base, had: "none", squares: null, size: 50 });
+    expect(Object.keys(changes)).toEqual(["grid.distance", "grid.units"]);
+    expect(changes["grid.distance"]).toBeCloseTo(metresPerPixel(closer, 3840) * 50, 1);
+    expect(gridChanges({ ...base, bounds: CENTRO, had: undefined, squares: null })).toEqual({});
   });
 });

@@ -66,6 +66,44 @@ export const worldX = lng => (lng + 180) / 360;
 /** Where a latitude falls down the whole world map, from 0 (the top, near 85° N) to 1, as map tiles count. */
 export const worldY = lat => 0.5 - mercY(lat) / (2 * Math.PI * R);
 
+/** The longitude at a place across the world map: the inverse of worldX. */
+const lngAt = x => x * 360 - 180;
+
+/** The latitude at a place down the world map: the inverse of worldY. */
+const latAt = y => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+/**
+ * The edges of a map `width` × `height` CSS pixels centred on `center` at `zoom`, as MapLibre lays it out with
+ * its 512-pixel tiles: what the scene drawn from that view will cover.
+ */
+export function pageBounds([lng, lat], zoom, width, height) {
+  const size = 512 * 2 ** zoom;
+  const x = worldX(lng),
+    y = worldY(lat);
+  const dx = width / 2 / size,
+    dy = height / 2 / size;
+  return { west: lngAt(x - dx), east: lngAt(x + dx), north: latAt(y - dy), south: latAt(y + dy) };
+}
+
+/** Bounds grown by a share of their size on every side. */
+export function padBounds({ west, south, east, north }, share) {
+  const dx = (east - west) * share,
+    dy = (north - south) * share;
+  return { west: west - dx, south: south - dy, east: east + dx, north: north + dy };
+}
+
+/** Whether the outer bounds hold all of the inner ones. */
+export function boundsWithin(inner, outer) {
+  return (
+    !!inner &&
+    !!outer &&
+    inner.west >= outer.west &&
+    inner.east <= outer.east &&
+    inner.south >= outer.south &&
+    inner.north <= outer.north
+  );
+}
+
 /** The bounds of a list of {lat, lng}, grown by a share of their size. Null for an empty list. */
 export function boundsOf(points, pad = 0.05) {
   if (!points.length) return null;
