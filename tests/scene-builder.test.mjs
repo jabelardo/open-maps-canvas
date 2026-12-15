@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { metresPerPixel } from "../scripts/geo.mjs";
-import { gridFor, scaleChanged } from "../scripts/scene-builder.mjs";
+import { gridFor, scaleChanged, visionChanges } from "../scripts/scene-builder.mjs";
 
 const CENTRO = { west: -66.94, south: 10.49, east: -66.87, north: 10.52 };
 
@@ -31,5 +31,22 @@ describe("scaleChanged", () => {
     const closer = { west: -66.92, south: 10.5, east: -66.89, north: 10.513 };
     expect(scaleChanged(CENTRO, 3840, closer, 3840)).toBe(true);
     expect(scaleChanged(null, 3840, CENTRO, 3840)).toBe(true);
+  });
+});
+
+describe("visionChanges", () => {
+  it("turns token vision on, with the scene lit, when the scene gets walls", () => {
+    expect(visionChanges(false, true)).toEqual({ tokenVision: true, "environment.globalLight.enabled": true });
+    expect(visionChanges(undefined, true)).toEqual({ tokenVision: true, "environment.globalLight.enabled": true });
+  });
+
+  it("turns token vision off when the scene loses its walls", () => {
+    expect(visionChanges(true, false)).toEqual({ tokenVision: false });
+  });
+
+  it("leaves vision as the GM set it while the walls stay or stay away", () => {
+    expect(visionChanges(true, true)).toEqual({});
+    expect(visionChanges(false, false)).toEqual({});
+    expect(visionChanges(undefined, false)).toEqual({});
   });
 });

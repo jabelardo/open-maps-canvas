@@ -106,8 +106,17 @@
       "OwnSet": "With a new pin set of its own, named after the scene. Its pins show on no other scene.",
       "Working": "Drawing the map…",
       "Done": "The scene «{name}» is ready.",
+      "DoneWalls": "The scene «{name}» is ready, with {count} walls from its buildings.",
       "Failed": "The map could not be drawn: {error}",
       "New": "Make a new scene"
+    },
+    "Walls": {
+      "Label": "Walls from buildings",
+      "ZoomIn": "Walls: zoom in",
+      "Hint": "Walls along the outlines of the buildings, which block movement and sight; the scene gets token vision. Drawing the scene again makes them again, and keeps the walls drawn by hand.",
+      "TooWide": "The map is {now} across. Walls from buildings are made for maps {max} across or less: zoom in.",
+      "With": "With walls along the buildings, which block sight: the scene gets token vision.",
+      "Removed": "Its walls from the buildings are taken away, and token vision is turned off. Walls drawn by hand stay."
     },
     "Update": {
       "Label": "Update the scene",

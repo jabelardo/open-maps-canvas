@@ -108,6 +108,13 @@
   flex: 0 0 auto;
   width: auto;
 }
+.open-maps-canvas .omc-walls {
+  white-space: nowrap;
+}
+.open-maps-canvas .omc-walls.omc-unavailable {
+  opacity: 0.6;
+  font-style: italic;
+}
 .open-maps-canvas .omc-coords {
   flex: 1 1 auto;
   text-align: right;

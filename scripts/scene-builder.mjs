@@ -1,8 +1,10 @@
-// Renders a map view to an image in the browser and makes a 16:9 scene of it. The scene's pins are drawn by the
-// module's canvas layer (pin-layer.mjs), from the set the scene is attached to.
+// Renders a map view to an image in the browser and makes a 16:9 scene of it, with walls along the buildings when
+// asked. The scene's pins are drawn by the module's canvas layer (pin-layer.mjs), from the set the scene is attached
+// to.
 import { BASE_HEIGHT, BASE_WIDTH, MODULE_ID } from "./constants.mjs";
 import { metresPerPixel } from "./geo.mjs";
 import { slugify } from "./pin-sets.mjs";
+import { replaceBuildingWalls, wallsAllowed, wallsFromMap } from "./walls.mjs";
 
 const FilePickerImpl = () => foundry.applications.apps.FilePicker.implementation;
 
@@ -34,10 +36,11 @@ function attributionOf(map) {
 /**
  * Render a map view off screen. The view is laid out as a 1920 × 1080 page, whatever the size of the image,
  * so names and roads keep the weight they have on a screen.
- * @param {object} view  {style, center: [lng, lat], zoom, width, height}; zoom is for a 1920 px wide page
- * @returns {Promise<{blob: Blob, bounds: object}>}
+ * @param {object} view  {style, center: [lng, lat], zoom, width, height, walls}; zoom is for a 1920 px wide page
+ * @returns {Promise<{blob: Blob, bounds: object, walls: number[][]|null}>}  walls: those of the buildings, when
+ *   asked for and the map is small enough for them, in the image's pixels
  */
-export async function renderMapImage({ style, center, zoom, width, height }) {
+export async function renderMapImage({ style, center, zoom, width, height, walls = false }) {
   const holder = document.createElement("div");
   holder.style.cssText =
     `position:fixed;left:-99999px;top:0;width:${BASE_WIDTH}px;height:${BASE_HEIGHT}px;` +
@@ -68,6 +71,11 @@ export async function renderMapImage({ style, center, zoom, width, height }) {
     const b = map.getBounds();
     const bounds = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
 
+    // The window offers walls only for small maps; this one may have been measured a little differently
+    let wallList = null;
+    if (walls && wallsAllowed(bounds, 1.05)) wallList = wallsFromMap(map, bounds, width, height);
+    else if (walls) console.warn(`${MODULE_ID} | no walls: the map is too large for them`);
+
     const out = document.createElement("canvas");
     out.width = width;
     out.height = height;
@@ -88,7 +96,7 @@ export async function renderMapImage({ style, center, zoom, width, height }) {
 
     const blob = await new Promise(resolve => out.toBlob(resolve, "image/webp", 0.9));
     if (!blob) throw new Error("The map image could not be written.");
-    return { blob, bounds };
+    return { blob, bounds, walls: wallList };
   } finally {
     map?.remove();
     holder.remove();
@@ -126,12 +134,25 @@ export function gridFor(bounds, width, size = 100) {
 }
 
 /**
- * Make a scene of a map view.
- * @param {object} options  {name, setId, styleKey, style, center, zoom, width, height}
+ * Token vision follows the walls of the buildings: it is turned on, with the whole scene lit, when the scene gets
+ * them, and off when it loses them. Otherwise it is left as the GM set it.
+ * @returns {object}  changes to the scene
+ */
+export function visionChanges(had, withWalls) {
+  if (!!had === !!withWalls) return {};
+  return withWalls ? { tokenVision: true, "environment.globalLight.enabled": true } : { tokenVision: false };
+}
+
+/**
+ * Make a scene of a map view. With `walls`, and a map small enough for them, the buildings get walls, which block
+ * sight: the scene has token vision, and is lit all over.
+ * @param {object} options  {name, setId, styleKey, style, center, zoom, width, height, walls}
  * @returns {Promise<Scene>}
  */
-export async function createMapScene({ name, setId, styleKey, style, center, zoom, width, height }) {
-  const { blob, bounds } = await renderMapImage({ style, center, zoom, width, height });
+export async function createMapScene({ name, setId, styleKey, style, center, zoom, width, height, walls = false }) {
+  const rendered = await renderMapImage({ style, center, zoom, width, height, walls });
+  const { blob, bounds } = rendered;
+  const withWalls = !!rendered.walls;
   const src = await uploadImage(blob, name);
   const scene = await Scene.create({
     name,
@@ -139,10 +160,18 @@ export async function createMapScene({ name, setId, styleKey, style, center, zoo
     height,
     padding: 0,
     grid: gridFor(bounds, width),
-    tokenVision: false,
-    flags: { [MODULE_ID]: { setId: setId ?? null, bounds, view: { styleKey, style, center, zoom, width, height } } }
+    tokenVision: withWalls,
+    environment: { globalLight: { enabled: withWalls } },
+    flags: {
+      [MODULE_ID]: {
+        setId: setId ?? null,
+        bounds,
+        view: { styleKey, style, center, zoom, width, height, walls: withWalls }
+      }
+    }
   });
   await setBackground(scene, src);
+  if (withWalls) await replaceBuildingWalls(scene, rendered.walls);
   await refreshThumbnail(scene);
   return scene;
 }
@@ -164,11 +193,12 @@ async function setBackground(scene, src) {
 /**
  * Draw a scene's map again, from the view it was made of with the changes given: another style, centre, zoom or size;
  * none after a change of the map data. A scene brought by a dataset module may have no view: then the changes must
- * give all of it. `setId` attaches the scene to another pin set, or to none with null. Tokens, walls, drawings and
- * the rest stay where they are on the canvas. The grid keeps its type and size, and its distance follows the new
- * scale; it is left alone when the scale is the same.
+ * give all of it. `setId` attaches the scene to another pin set, or to none with null. `walls` gives the buildings
+ * walls, or takes away those the module made; left out, the scene keeps what it had, made again for the new map.
+ * Tokens, drawings, walls drawn by hand and the rest stay where they are on the canvas. The grid keeps its type and
+ * size, and its distance follows the new scale; it is left alone when the scale is the same.
  * @param {Scene} scene
- * @param {object} [changes]  {setId, styleKey, style, center, zoom, width, height}
+ * @param {object} [changes]  {setId, styleKey, style, center, zoom, width, height, walls}
  * @returns {Promise<Scene>}
  */
 export async function regenerateScene(scene, { setId, ...changes } = {}) {
@@ -178,15 +208,18 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
   if (!view.style || !view.center || !Number.isFinite(view.zoom)) {
     throw new Error("The scene has no map view to draw again: open it in the map window.");
   }
-  const { blob, bounds } = await renderMapImage(view);
+  const rendered = await renderMapImage(view);
+  const { blob, bounds } = rendered;
   const src = await uploadImage(blob, scene.name);
   await setBackground(scene, src);
 
+  view.walls = !!rendered.walls;
   const update = {
     width: view.width,
     height: view.height,
     [`flags.${MODULE_ID}.bounds`]: bounds,
-    [`flags.${MODULE_ID}.view`]: view
+    [`flags.${MODULE_ID}.view`]: view,
+    ...visionChanges(flags.view?.walls, view.walls)
   };
   if (setId !== undefined) update[`flags.${MODULE_ID}.setId`] = setId ?? null;
   if (scaleChanged(flags.bounds, scene.width, bounds, view.width)) {
@@ -195,6 +228,8 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
     update["grid.units"] = grid.units;
   }
   await scene.update(update);
+  // After the update, so that the walls are placed on the scene's new size
+  await replaceBuildingWalls(scene, rendered.walls);
   await refreshThumbnail(scene);
   return scene;
 }

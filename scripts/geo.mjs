@@ -49,6 +49,23 @@ export function metresPerPixel(bounds, width) {
   return ((mercX(bounds.east) - mercX(bounds.west)) * Math.cos(midLat * RAD)) / width;
 }
 
+/** Ground metres from the west edge of the bounds to the east, at their middle latitude. */
+export function metresAcross(bounds) {
+  return metresPerPixel(bounds, 1);
+}
+
+/** A distance for people to read: 850 m, 1.13 km, 12.5 km. */
+export function formatDistance(metres) {
+  if (metres < 1000) return `${Math.round(metres)} m`;
+  return `${(metres / 1000).toFixed(metres < 10000 ? 2 : 1)} km`;
+}
+
+/** Where a longitude falls across the whole world map, from 0 (180° W) to 1 (180° E), as map tiles count. */
+export const worldX = lng => (lng + 180) / 360;
+
+/** Where a latitude falls down the whole world map, from 0 (the top, near 85° N) to 1, as map tiles count. */
+export const worldY = lat => 0.5 - mercY(lat) / (2 * Math.PI * R);
+
 /** The bounds of a list of {lat, lng}, grown by a share of their size. Null for an empty list. */
 export function boundsOf(points, pad = 0.05) {
   if (!points.length) return null;

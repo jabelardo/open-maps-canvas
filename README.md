@@ -26,13 +26,27 @@ https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.js
    list to share its pins with the scenes already made of it. The image is saved under
    `worlds/<world>/open-maps-canvas/`. Scene size is 1920 × 1080, 2560 × 1440 or 3840 × 2160.
 
-On a map scene, **This scene's map** opens the window with the view, style, size and pin set the scene was made
-with. Change any of them and click **Update the scene** to draw it again: the pins follow the map, and tokens,
-walls, drawings and the rest stay where they are on the canvas. With nothing changed, it draws the map again
-from the latest map data. **Make a new scene** makes another scene of what the window shows.
+On a map scene, **This scene's map** opens the window with the view, style, size, walls and pin set the scene was
+made with. Change any of them and click **Update the scene** to draw it again: the pins follow the map, and tokens,
+walls drawn by hand, drawings and the rest stay where they are on the canvas. With nothing changed, it draws the
+map again from the latest map data. **Make a new scene** makes another scene of what the window shows.
 
 The scene has no grid; its ruler measures in metres or kilometres. When an update changes the scale, the grid keeps
 its type and size and its distance follows.
+
+### Walls from buildings
+
+Tick **Walls from buildings** in the window's bar to give the scene walls along the outlines of its buildings. They
+come from the same OpenStreetMap data as the picture, so they lie on the buildings it shows. They block movement,
+sight, light and sound, and the scene gets token vision, lit all over: a token sees down the street, not through
+the houses.
+
+- Walls are made for maps **1 km across or less**: a street or a neighbourhood. The bar shows how far the map is
+  across; while it is wider, the box is greyed out and says **Walls: zoom in**, and its tooltip says how far.
+- Each building, or each block of buildings that touch, is a solid outline, with no rooms or doors. Where
+  OpenStreetMap has few buildings mapped, there are few walls.
+- **Update the scene** makes the walls again for the new map, and keeps the walls drawn by hand. Untick the box and
+  update to take the walls away; token vision is turned off with them.
 
 ### The scene controls
 
@@ -203,8 +217,8 @@ undeclared name is an error. The unit tests run in Node against a small stand-in
 (`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, where a scene's pins go, the module's
 group in the scene controls, and the pin rules: who sees a pin, what its card tells each user and where the card goes,
 what a click and a double click do for the GM and for a player, moving pins, showing or hiding them, and the filter
-by type; also the grid of a scene drawn again. The map window, the image rendering and the drawing of the pins need a browser and are
-not covered.
+by type; also the grid of a scene drawn again, and how building outlines become walls. The map window, the image
+rendering and the drawing of the pins need a browser and are not covered.
 
 ### Releasing
 
@@ -222,8 +236,9 @@ for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-relea
 
 `game.modules.get("open-maps-canvas").api`: `open()` (or `open({ scene })` for a map scene), `pinSets`,
 `createMapScene(options)`, `regenerateScene(scene, changes)`. The changes may give another `styleKey` and `style`,
-`center`, `zoom` (that of a 1920 px wide page), `width` and `height`, and `setId`. The pins of the scene on the
-canvas are `canvas.openMapsCanvas.markers`.
+`center`, `zoom` (that of a 1920 px wide page), `width` and `height`, `setId`, and `walls` (true or false; left
+out, the scene keeps what it had). `createMapScene` takes the same, with a `name`. The pins of the scene on the
+canvas are `canvas.openMapsCanvas.markers`. The module's walls carry the flag `flags["open-maps-canvas"].building`.
 
 ## Credits
 

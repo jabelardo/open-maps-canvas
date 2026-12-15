@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- **Walls from buildings**, a box in the map window's bar: the scene gets walls along the outlines of the buildings
+  it shows, which block movement, sight, light and sound, and token vision is turned on. Walls are made for maps
+  1 km across or less; the bar shows how far the map is across, and while it is wider the box is greyed out and
+  says to zoom in. Updating the scene makes the walls again and keeps those drawn by hand.
+- `walls` in `createMapScene` and `regenerateScene`.
+
 ### Changed
 
 - A new map scene no longer starts with the pin set of the last one: it gets **A new set of its own**, named after

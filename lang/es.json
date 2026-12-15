@@ -106,8 +106,17 @@
       "OwnSet": "Con un conjunto de pines nuevo, solo suyo, con el nombre de la escena. Sus pines no salen en otras escenas.",
       "Working": "Dibujando el mapa…",
       "Done": "La escena «{name}» está lista.",
+      "DoneWalls": "La escena «{name}» está lista, con {count} muros de sus edificios.",
       "Failed": "No se pudo dibujar el mapa: {error}",
       "New": "Crear una escena nueva"
+    },
+    "Walls": {
+      "Label": "Muros de los edificios",
+      "ZoomIn": "Muros: acercar el mapa",
+      "Hint": "Muros a lo largo del contorno de los edificios, que bloquean el movimiento y la vista; la escena pasa a tener visión de fichas. Al dibujar la escena de nuevo se vuelven a hacer, y los muros dibujados a mano se quedan.",
+      "TooWide": "El mapa mide {now} de ancho. Los muros de los edificios se hacen en mapas de {max} de ancho o menos: acerca el mapa.",
+      "With": "Con muros a lo largo de los edificios, que bloquean la vista: la escena pasa a tener visión de fichas.",
+      "Removed": "Se quitan sus muros de los edificios y se apaga la visión de fichas. Los muros dibujados a mano se quedan."
     },
     "Update": {
       "Label": "Actualizar la escena",

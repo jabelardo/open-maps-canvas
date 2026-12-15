@@ -40,6 +40,7 @@
           {{#each sizes}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
         </select>
       </label>
+      <label class="omc-check omc-walls"><input type="checkbox" name="walls"> <span></span></label>
       <span class="omc-coords"></span>
       {{#if scene}}
       <button type="button" data-action="generate"><i class="fa-solid fa-square-plus"></i> {{localize "OMC.Generate.New"}}</button>

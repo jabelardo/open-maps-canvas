@@ -3,11 +3,12 @@
 // the GM chooses one to share. Opened for a map scene, it shows that scene's map as it was made (view, style, size and
 // pin set), and can draw the scene again with what was changed.
 import { BASE_WIDTH, esc, iconPath, isMapScene, loc, MODULE_ID, SIZES, STYLES } from "./constants.mjs";
-import { zoomForWidth } from "./geo.mjs";
+import { formatDistance, metresAcross, zoomForWidth } from "./geo.mjs";
 import { editPin } from "./pin-editor.mjs";
 import * as sets from "./pin-sets.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
 import { FILTER_HOOK, hiddenTypes, onTypeClick, typeButtonsHtml, typeShown } from "./type-filter.mjs";
+import { isBuildingWall, WALLS_MAX_METRES, wallsAllowed } from "./walls.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 
@@ -15,7 +16,7 @@ const { ApplicationV2, HandlebarsApplicationMixin, DialogV2 } = foundry.applicat
  * Where the window starts the first time. A view's zoom is the zoom of the 1920 px wide page a scene is drawn from, so
  * the window shows the same page at any size: a larger window shows the same map larger, not more of it.
  */
-const DEFAULT_VIEW = { center: [-66.9036, 10.4806], pageZoom: 12, styleKey: "liberty", setId: null };
+const DEFAULT_VIEW = { center: [-66.9036, 10.4806], pageZoom: 12, styleKey: "liberty", setId: null, walls: false };
 
 function reportError(err) {
   console.error(err);
@@ -90,6 +91,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #hook = null;
   #typeHook = null;
   #selected = new Set();
+  /** Whether the map is small enough for walls, as the window shows it now. */
+  #wallsOk = false;
 
   /* -------------------------------------------- */
 
@@ -135,7 +138,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       center: hasView ? made.center : last.center,
       pageZoom: hasView ? made.zoom : last.pageZoom,
       styleKey: made?.styleKey ?? last.styleKey,
-      setId: flags.setId ?? null
+      setId: flags.setId ?? null,
+      walls: !!made?.walls
     };
     // A scene from a dataset module may have only its edges
     if (!hasView) this.#pending = flags.bounds;
@@ -231,6 +235,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       if (this.#sceneId) this.#size = event.target.value;
       else game.settings.set(MODULE_ID, "sceneSize", event.target.value);
     });
+    root.querySelector("input[name=walls]").addEventListener("change", event => {
+      this.view.walls = event.target.checked;
+    });
     root.querySelector(".omc-search").addEventListener("input", () => this.#filterList());
     root
       .querySelector(".omc-types")
@@ -325,8 +332,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Keep where the map is for the next new scene; not its set, which belongs to the scene it was made for. */
   #saveView() {
     if (this.#map) this.#onMove();
-    const { center, pageZoom, styleKey } = this.view;
-    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey });
+    const { center, pageZoom, styleKey, walls } = this.view;
+    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey, walls });
   }
 
   #onMove() {
@@ -334,8 +341,32 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const width = this.#width();
     this.view.center = [c.lng, c.lat];
     if (width) this.view.pageZoom = zoomForWidth(this.#map.getZoom(), width, BASE_WIDTH);
+    const b = this.#map.getBounds();
+    const bounds = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+    const across = metresAcross(bounds);
     const el = this.element?.querySelector(".omc-coords");
-    if (el) el.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · z${this.view.pageZoom.toFixed(2)}`;
+    if (el) {
+      el.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)} · z${this.view.pageZoom.toFixed(2)} · ${formatDistance(across)}`;
+    }
+    this.#wallsOk = wallsAllowed(bounds);
+    this.#refreshWalls(across);
+  }
+
+  /**
+   * The walls box says whether walls can be made at this zoom: it can be ticked only when the map is small enough,
+   * and says how far it is across when it is not. The GM's choice is kept while the box cannot be ticked.
+   */
+  #refreshWalls(across) {
+    const box = this.element?.querySelector("input[name=walls]");
+    if (!box) return;
+    const label = box.closest("label");
+    box.disabled = !this.#wallsOk;
+    box.checked = this.#wallsOk && !!this.view.walls;
+    label.classList.toggle("omc-unavailable", !this.#wallsOk);
+    label.querySelector("span").textContent = loc(this.#wallsOk ? "Walls.Label" : "Walls.ZoomIn");
+    label.dataset.tooltip = this.#wallsOk
+      ? loc("Walls.Hint")
+      : loc("Walls.TooWide", { now: formatDistance(across), max: formatDistance(WALLS_MAX_METRES) });
   }
 
   /* -------------------------------------------- */
@@ -671,8 +702,30 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       center: [c.lng, c.lat],
       zoom: zoomForWidth(this.#map.getZoom(), this.#width(), BASE_WIDTH),
       width,
-      height
+      height,
+      walls: this.#withWalls()
     };
+  }
+
+  /** Whether the scene gets walls: the box is ticked, and the map is small enough for it to be. */
+  #withWalls() {
+    return this.#wallsOk && !!this.view.walls;
+  }
+
+  /** What the scene will be made with: its pins, and its walls when it gets them, or loses those it had. */
+  #madeWithHtml(set) {
+    let walls = "";
+    if (this.#withWalls()) walls = loc("Walls.With");
+    else if (this.scene?.walls.some(isBuildingWall)) walls = loc("Walls.Removed");
+    return `<p class="hint">${esc(this.#setHint(set))}</p>${walls ? `<p class="hint">${esc(walls)}</p>` : ""}`;
+  }
+
+  /** The scene is ready; with walls, how many. */
+  #reportDone(scene) {
+    const walls = scene.walls.filter(isBuildingWall).length;
+    ui.notifications.info(
+      walls ? loc("Generate.DoneWalls", { name: scene.name, count: walls }) : loc("Generate.Done", { name: scene.name })
+    );
   }
 
   async #run(label, work) {
@@ -720,7 +773,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       window: { title: loc("Generate.Label") },
       content: `<div class="form-group"><label>${esc(loc("Generate.Name"))}</label>
         <div class="form-fields"><input type="text" name="name" value="${esc(suggestion)}" autofocus></div>
-        <p class="hint">${esc(this.#setHint(set))}</p></div>`,
+        ${this.#madeWithHtml(set)}</div>`,
       ok: { label: loc("Generate.Label"), callback: (_event, button) => button.form.elements.name.value.trim() },
       rejectClose: false
     });
@@ -729,7 +782,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const scene = await this.#run(loc("Generate.Working"), () =>
       this.#withSet(set, name, setId => createMapScene({ name, setId, ...view }))
     );
-    if (scene) ui.notifications.info(loc("Generate.Done", { name: scene.name }));
+    if (scene) this.#reportDone(scene);
   }
 
   /** Draw the scene the window shows again, from what the window shows: view, style, size and pin set. */
@@ -740,7 +793,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const ok = await DialogV2.confirm({
       window: { title: loc("Update.Label") },
       content: `<p>${esc(loc("Update.Confirm", { name: scene.name }))}</p>
-        <p class="hint">${esc(this.#setHint(set))}</p>`,
+        ${this.#madeWithHtml(set)}`,
       rejectClose: false
     });
     if (!ok) return;
@@ -748,6 +801,6 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const done = await this.#run(loc("Generate.Working"), () =>
       this.#withSet(set, scene.name, setId => regenerateScene(scene, { setId, ...view }))
     );
-    if (done) ui.notifications.info(loc("Generate.Done", { name: scene.name }));
+    if (done) this.#reportDone(done);
   }
 }
