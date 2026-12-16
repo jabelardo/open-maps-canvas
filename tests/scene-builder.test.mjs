@@ -324,7 +324,7 @@ function installDocument() {
   const ctx = {
     drawImage() {},
     measureText: text => ({ width: text.length * 6 }),
-    getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(Math.max(1, w * h) * 4).fill(255) }),
+    getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(Math.max(1, w * h) * 4).fill(255) }),
     strokeText() {},
     fillText: text => written.push(text)
   };
