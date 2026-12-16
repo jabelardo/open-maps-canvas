@@ -212,7 +212,14 @@ describe("wallsAllowed", () => {
 });
 
 describe("buildingTiles and wallsFromMap", () => {
+  // MapLibre 5.24.2 keeps the tile coordinates on the GeoJSONFeature and the geometry on its vector tile feature.
   const raw = (z, x, y, rings, type = 3) => ({
+    _z: z,
+    _x: x,
+    _y: y,
+    _vectorTileFeature: { type, extent: 4096, loadGeometry: () => rings }
+  });
+  const legacyRaw = (z, x, y, rings, type = 3) => ({
     _vectorTileFeature: { type, _z: z, _x: x, _y: y, extent: 4096, loadGeometry: () => rings }
   });
   const square = (a, b) => [
@@ -242,6 +249,22 @@ describe("buildingTiles and wallsFromMap", () => {
       [14, 1, 2, 2],
       [14, 1, 3, 1]
     ]);
+  });
+
+  it("reads the tile coordinates from the vector tile feature on 4.x and 5.6 too", () => {
+    const tiles = buildingTiles(fakeMap([legacyRaw(14, 1, 2, square(0, 10))]));
+    expect(tiles.map(t => [t.z, t.x, t.y])).toEqual([[14, 1, 2]]);
+  });
+
+  it("reads OHM's buildings layer and passes the date filter to the query on a dated map", () => {
+    const filter = ["all", ["has", "start_decdate"]];
+    const map = fakeMap(
+      [raw(14, 1, 2, square(0, 10))],
+      [{ id: "buildings_flat", source: "ohm", "source-layer": "buildings" }]
+    );
+    const tiles = buildingTiles(map, { filter });
+    expect(map.querySourceFeatures).toHaveBeenCalledWith("ohm", { sourceLayer: "buildings", filter });
+    expect(tiles).toHaveLength(1);
   });
 
   it("finds no buildings in a style that has none", () => {

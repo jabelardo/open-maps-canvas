@@ -15,6 +15,7 @@ import {
   systemSquare
 } from "./grid.mjs";
 import { applyDetails, DETAILS, detailLayers, drawnDetails, FLAT, keptDetails, leftOut } from "./map-details.mjs";
+import { applyDateToMap, dateError, isDate } from "./ohm.mjs";
 import { editPin } from "./pin-editor.mjs";
 import * as sets from "./pin-sets.mjs";
 import { formatCoordinates, PlaceFinder } from "./place-search.mjs";
@@ -42,7 +43,9 @@ const DEFAULT_VIEW = {
   // The square for tokens, {distance, units}; none for the game system's
   square: null,
   // The keys of the details left out of the map (map-details.mjs)
-  details: []
+  details: [],
+  // An optional OpenHistoricalMap date; empty for a modern map
+  date: null
 };
 
 /** The window's panels, open unless the GM closed them. */
@@ -119,6 +122,10 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #theme = null;
   /** The themes as listThemes() gave them when the window was drawn, so a theme chosen is not looked up again. */
   #entries = null;
+  /** Every theme, validated and marked with its source and whether it is dated, for filtering by mode. */
+  #allThemes = null;
+  /** The theme last used in each mode, to return to when the date field is filled or cleared. */
+  #last = { modern: "liberty", dated: "historical" };
   /** Counts the themes asked for, so that one that resolves after another was chosen is dropped. */
   #styleAsked = 0;
   #busy = false;
@@ -177,6 +184,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const { zoom, ...rest } = saved;
     const last = { ...DEFAULT_VIEW, ...rest, pageZoom: saved.pageZoom ?? zoom ?? DEFAULT_VIEW.pageZoom, setId: null };
     last.details = keptDetails(last.details);
+    last.date = isDate(last.date) ? last.date : null;
     const flags = this.scene?.flags?.[MODULE_ID];
     if (!flags) {
       this.#view = last;
@@ -193,7 +201,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       grid: made?.grid === "square" ? "square" : "none",
       square: made?.square ?? null,
       // A scene made before details were left out draws all of them
-      details: keptDetails(made?.details)
+      details: keptDetails(made?.details),
+      date: made?.date ?? null
     };
     // A scene from a dataset module may have only its edges
     if (!hasView) this.#pending = flags.bounds;
@@ -216,12 +225,16 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** @override */
   async _prepareContext() {
+    const saved = game.settings.get(MODULE_ID, "lastView") ?? {};
+    this.#last = { modern: saved.lastModern || "liberty", dated: saved.lastDated || "historical" };
     this.#entries = await listThemes();
-    const themes = await this.#themes(this.#entries);
+    this.#allThemes = await this.#themes(this.#entries);
+    const themes = this.#modeThemes(this.#allThemes, !!this.view.date);
+    this.#last[this.view.date ? "dated" : "modern"] = this.view.styleKey;
     // The theme the window shows is resolved here, so that the map is made without awaiting anything. Its base
     // style is read the first time in a session, and a base that cannot be read leaves the window without a map
     // rather than without a window: the pins, the sets and the rest of it still work.
-    this.#theme = await themeFor(this.view.styleKey, this.#entries).catch(err => {
+    this.#theme = await themeFor(this.view.styleKey, this.#entries, { dated: !!this.view.date }).catch(err => {
       reportError(err);
       return null;
     });
@@ -232,7 +245,15 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       label: loc(`Details.${key}`),
       shown: !this.view.details.includes(key)
     }));
-    return { styles: themes, sizes, details, panels: this.#panels(), scene: this.scene?.name ?? null };
+    return {
+      styles: themes,
+      styleGroups: this.#styleGroups(themes),
+      sizes,
+      details,
+      panels: this.#panels(),
+      scene: this.scene?.name ?? null,
+      date: this.view.date ?? ""
+    };
   }
 
   /** Which of the window's panels are open, as the GM left them. */
@@ -251,26 +272,122 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   async #themes(entries) {
     const checks = await Promise.all(
-      entries.map(entry => (entry.source === "builtin" ? { ok: true } : validateTheme(entry)))
+      entries.map(entry => (entry.source === "builtin" ? { ok: true, dated: !!entry.dated } : validateTheme(entry)))
     );
-    const themes = entries.map((entry, i) => ({
+    return entries.map((entry, i) => ({
       ...entry,
+      dated: !!(checks[i].dated ?? entry.dated),
       disabled: !checks[i].ok,
       reason: checks[i].ok ? null : loc(checks[i].reason)
     }));
-    if (!themes.some(theme => theme.key === this.view.styleKey && !theme.disabled)) {
-      const shown = themes.find(theme => !theme.disabled);
+  }
+
+  /**
+   * The themes of one mode: the dated ones while a date is set, the modern ones when it is empty. A theme that
+   * cannot be drawn is listed with its reason, and if the one the window shows is gone or in the other mode, the
+   * last theme of this mode is chosen, or the first that can be drawn.
+   */
+  #modeThemes(themes, hasDate) {
+    const list = themes
+      .filter(theme => (hasDate ? theme.dated || theme.dual : !theme.dated))
+      .map(theme => ({ ...theme, selected: false }));
+    if (!list.some(theme => theme.key === this.view.styleKey && !theme.disabled)) {
+      const remembered = hasDate ? this.#last.dated : this.#last.modern;
+      const shown =
+        list.find(theme => theme.key === remembered && !theme.disabled) ?? list.find(theme => !theme.disabled);
       if (shown) {
-        if (this.view.styleKey)
+        // Switching between modern and dated themes is not a missing theme: only warn when one of this mode's is gone
+        const previous = themes.find(theme => theme.key === this.view.styleKey);
+        const otherMode = previous && (hasDate ? !previous.dated && !previous.dual : previous.dated);
+        if (this.view.styleKey && !otherMode)
           console.warn(`${MODULE_ID} | ${this.view.styleKey}: no such theme, or it cannot be drawn: ${shown.key}`);
         this.view.styleKey = shown.key;
       }
     }
-    for (const theme of themes) theme.selected = theme.key === this.view.styleKey;
-    // A line in the list between the module's own themes and those a module or the world brings
-    const brought = themes.find(theme => theme.source !== "builtin");
-    if (brought && brought !== themes[0]) brought.separator = true;
-    return themes;
+    for (const theme of list) theme.selected = theme.key === this.view.styleKey;
+    return list;
+  }
+
+  /**
+   * The theme list's headings: the module's modern themes, its OHM-native historical styles, and the themes a
+   * module, the world or the old custom style setting brings. Empty headings are left out.
+   */
+  #styleGroups(themes) {
+    const groups = [
+      { key: "modern", styles: themes.filter(theme => theme.source === "builtin" && !theme.dated) },
+      { key: "historical", styles: themes.filter(theme => theme.source === "builtin" && theme.dated) },
+      { key: "custom", styles: themes.filter(theme => theme.source !== "builtin") }
+    ];
+    return groups
+      .filter(group => group.styles.length)
+      .map(group => ({ ...group, label: loc(`StyleGroups.${group.key[0].toUpperCase()}${group.key.slice(1)}`) }));
+  }
+
+  /** The style list's options, as the template writes them, for the list to be changed without drawing the window. */
+  #themeOptions(themes) {
+    return this.#styleGroups(themes)
+      .map(
+        group =>
+          `<optgroup label="${esc(group.label)}">${group.styles
+            .map(
+              theme =>
+                `<option value="${esc(theme.key)}"${theme.selected ? " selected" : ""}${
+                  theme.disabled ? ` disabled title="${esc(theme.reason ?? "")}"` : ""
+                }>${esc(theme.label)}</option>`
+            )
+            .join("")}</optgroup>`
+      )
+      .join("");
+  }
+
+  /** Switch the list between the dated themes and the modern ones, and load the theme chosen in it. */
+  async #switchMode(dated) {
+    if (!this.#allThemes) return;
+    const themes = this.#modeThemes(this.#allThemes, dated);
+    const select = this.element?.querySelector("select[name=style]");
+    if (select) {
+      select.innerHTML = this.#themeOptions(themes);
+      select.value = this.view.styleKey;
+    }
+    await this.#setStyle(this.view.styleKey);
+  }
+
+  /**
+   * A date typed in the bar: empty keeps the modern map; a valid date switches to the dated themes (or, if a dated
+   * theme is already shown, updates the map's date in place); a malformed or future one is refused and the box
+   * goes back to what it showed.
+   */
+  async #onDateInput(input) {
+    const value = input.value.trim();
+    if (!value) {
+      input.value = "";
+      if (!this.view.date) return;
+      this.view.date = null;
+      await this.#switchMode(false);
+      return;
+    }
+    const problem = dateError(value);
+    if (problem) {
+      ui.notifications.warn(loc(problem, { value }));
+      input.value = this.view.date ?? "";
+      return;
+    }
+    input.value = value;
+    if (value === this.view.date) return;
+    const previous = this.view.date;
+    this.view.date = value;
+    if (this.#theme?.dated) {
+      if (!this.#map) return;
+      try {
+        applyDateToMap(this.#map, value);
+      } catch (err) {
+        this.view.date = previous ?? null;
+        reportError(err);
+        input.value = previous ?? "";
+      }
+      return;
+    }
+    await this.#switchMode(true);
   }
 
   /**
@@ -282,7 +399,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const asked = ++this.#styleAsked;
     let theme;
     try {
-      theme = await themeFor(key, this.#entries);
+      theme = await themeFor(key, this.#entries, { dated: !!this.view.date });
     } catch (err) {
       if (asked !== this.#styleAsked) return;
       console.warn(`${MODULE_ID} | themes: ${key}: ${err.message}`);
@@ -290,7 +407,10 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     if (asked !== this.#styleAsked || !this.#map) return;
     if (!theme) throw new Error(loc("Themes.Unknown", { key }));
+    if (theme.dated && !isDate(this.view.date)) throw new Error(loc("Date.Needed"));
+    if (!theme.dated && this.view.date) throw new Error(loc("Date.Modern"));
     this.view.styleKey = key;
+    this.#last[theme.dated ? "dated" : "modern"] = key;
     this.#theme = theme;
     this.#buildingsOk = theme.buildings;
     // The layers of the style before are gone with it; those of this one are read once it has loaded
@@ -355,6 +475,13 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     // it says it again every time another theme is drawn
     this.#map.on("style.load", () => {
       const style = this.#map.getStyle();
+      if (this.#theme?.dated && this.view.date) {
+        try {
+          applyDateToMap(this.#map, this.view.date);
+        } catch (err) {
+          reportError(err);
+        }
+      }
       this.#buildingsOk = hasBuildings(style);
       // The details the theme draws, as it draws them, before any is left out
       this.#detailLayers = detailLayers(style);
@@ -395,6 +522,17 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         select.value = this.view.styleKey;
         reportError(err);
       });
+    });
+    const dateInput = root.querySelector("input[name=date]");
+    dateInput.addEventListener("change", () => this.#onDateInput(dateInput).catch(reportError));
+    dateInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        dateInput.blur();
+      } else if (event.key === "Escape") {
+        dateInput.value = this.view.date ?? "";
+        dateInput.blur();
+      }
     });
     root.querySelector("select[name=size]").addEventListener("change", event => {
       // A scene's size changes when it is drawn again; for new scenes it is the world's setting
@@ -525,8 +663,19 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Keep where the map is for the next new scene; not its set, which belongs to the scene it was made for. */
   #saveView() {
     if (this.#map) this.#onMove();
-    const { center, pageZoom, styleKey, walls, grid, square, details } = this.view;
-    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey, walls, grid, square, details });
+    const { center, pageZoom, styleKey, walls, grid, square, details, date } = this.view;
+    game.settings.set(MODULE_ID, "lastView", {
+      center,
+      pageZoom,
+      styleKey,
+      walls,
+      grid,
+      square,
+      details,
+      date: date ?? null,
+      lastModern: this.#last.modern,
+      lastDated: this.#last.dated
+    });
   }
 
   #onMove() {
@@ -745,7 +894,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     );
     // A theme that draws no buildings comes first: zooming in would not mend that one
     label.dataset.tooltip = can
-      ? loc("Walls.Hint")
+      ? loc(this.#theme?.dated ? "Walls.HintHistorical" : "Walls.Hint")
       : this.#buildingsOk
         ? loc("Walls.TooWide", { now: formatDistance(across), max: formatDistance(WALLS_MAX_METRES) })
         : loc("Walls.NoBuildingsHint");
@@ -1124,7 +1273,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       walls: this.#withWalls(),
       grid: this.view.grid === "square" ? "square" : "none",
       square: this.view.grid === "square" ? (this.view.square ?? null) : null,
-      details: keptDetails(this.view.details)
+      details: keptDetails(this.view.details),
+      date: this.#theme?.dated ? (this.view.date ?? null) : null
     };
   }
 
@@ -1135,11 +1285,13 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** What the scene will be made with: its pins, and its walls when it gets them, or loses those it had. */
   #madeWithHtml(set) {
+    const dated = !!this.#theme?.dated;
     const hints = [this.#setHint(set)];
+    if (dated && this.view.date) hints.push(loc("Date.With", { date: this.view.date }));
     if (this.view.grid === "square") {
       hints.push(loc("Grid.With", { square: describeSquare(this.#square()), px: Math.round(this.#squarePx) }));
     }
-    if (this.#withWalls()) hints.push(loc("Walls.With"));
+    if (this.#withWalls()) hints.push(loc(dated ? "Walls.WithHistorical" : "Walls.With"));
     else if (this.scene?.walls.some(isMadeWall)) hints.push(loc("Walls.Removed"));
     // The details left out that the theme draws; buildings drawn flat under walls go without saying
     const drawn = this.#detailLayers ? drawnDetails(this.#detailLayers) : null;

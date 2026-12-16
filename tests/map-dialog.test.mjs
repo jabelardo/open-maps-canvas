@@ -7,6 +7,25 @@ import { clearThemeCache, WORLD_FILE } from "../scripts/themes.mjs";
 import { installFoundry, MODULE_ID } from "./foundry.mjs";
 
 const LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
+const OHM_HISTORICAL = `/modules/${MODULE_ID}/styles/ohm/historical.json`;
+
+/** An OpenHistoricalMap style with the layers the window needs. */
+function ohmBasemap() {
+  return {
+    version: 8,
+    sources: {
+      ohm: {
+        type: "vector",
+        tiles: ["https://vtiles.openhistoricalmap.org/maps/ohm/{z}/{x}/{y}.pbf"],
+        attribution: '<a href="https://www.openhistoricalmap.org/copyright">OpenHistoricalMap</a>'
+      }
+    },
+    layers: [
+      { id: "background", type: "background" },
+      { id: "buildings_flat", type: "fill", "source-layer": "buildings" }
+    ]
+  };
+}
 
 let MapDialog;
 
@@ -114,19 +133,47 @@ describe("the window's list of themes", () => {
     expect(most).toBe(3);
   });
 
-  it("draws a line in the list between the module's own themes and those a world brings", async () => {
+  it("groups the list under the module's modern themes and the themes a world brings", async () => {
     const themes = [
       { key: "sepia", label: "Sepia", base: "liberty", colours: { water: "#123456" } },
       { key: "ink", label: "Ink", base: "dark" }
     ];
     stubFetch({ ...worldThemes(themes), [LIBERTY]: basemap() });
     const context = await openedOn("liberty");
-    expect(context.styles.filter(theme => theme.separator).map(theme => theme.key)).toEqual(["sepia"]);
+    expect(context.styleGroups.map(group => group.key)).toEqual(["modern", "custom"]);
+    expect(context.styleGroups.map(group => group.label)).toEqual(["OMC.StyleGroups.Modern", "OMC.StyleGroups.Custom"]);
+    expect(context.styleGroups[0].styles.map(theme => theme.key)).toEqual([
+      "liberty",
+      "bright",
+      "positron",
+      "dark",
+      "fiord",
+      "neon"
+    ]);
+    expect(context.styleGroups[1].styles.map(theme => theme.key)).toEqual(["sepia", "ink"]);
   });
 
-  it("draws no line when the module's own themes are all there is", async () => {
+  it("has only the modern group when the module's own themes are all there is", async () => {
     stubFetch({ [LIBERTY]: basemap() });
-    expect((await openedOn("liberty")).styles.some(theme => theme.separator)).toBe(false);
+    expect((await openedOn("liberty")).styleGroups.map(group => group.key)).toEqual(["modern"]);
+  });
+
+  it("offers a world theme built on one of ours in both modes", async () => {
+    const themes = [{ key: "sepia", label: "Sepia", base: "liberty", colours: { water: "#123456" } }];
+    stubFetch({ ...worldThemes(themes), [LIBERTY]: basemap(), [OHM_HISTORICAL]: ohmBasemap() });
+    await game.settings.set(MODULE_ID, "lastView", {
+      styleKey: "sepia",
+      center: [-66.9, 10.5],
+      pageZoom: 12,
+      date: "1500"
+    });
+    const context = await new MapDialog()._prepareContext();
+    expect(context.styleGroups.map(group => group.key)).toEqual(["modern", "historical", "custom"]);
+    expect(context.styles.find(theme => theme.key === "sepia")).toMatchObject({
+      selected: true,
+      disabled: false,
+      dual: true
+    });
   });
 
   it("lists a theme that cannot be drawn, says why, and offers one that can instead", async () => {
@@ -155,6 +202,122 @@ describe("the window's list of themes", () => {
       selected: true,
       disabled: false,
       source: "legacy"
+    });
+  });
+
+  it("offers the module's themes and OHM's own historical styles when a date is set", async () => {
+    stubFetch({ [OHM_HISTORICAL]: ohmBasemap() });
+    await game.settings.set(MODULE_ID, "lastView", {
+      styleKey: "historical",
+      center: [-66.9, 10.5],
+      pageZoom: 12,
+      date: "1500"
+    });
+    const context = await new MapDialog()._prepareContext();
+    expect(context.styles.map(theme => theme.key)).toEqual([
+      "liberty",
+      "bright",
+      "positron",
+      "dark",
+      "fiord",
+      "neon",
+      "historical",
+      "railway",
+      "japanese-scroll",
+      "woodblock"
+    ]);
+    expect(context.styleGroups.map(group => group.key)).toEqual(["modern", "historical"]);
+    expect(context.styleGroups[1].styles.map(theme => theme.key)).toEqual([
+      "historical",
+      "railway",
+      "japanese-scroll",
+      "woodblock"
+    ]);
+    expect(context.styles.find(theme => theme.key === "historical")).toMatchObject({
+      selected: true,
+      disabled: false,
+      dated: true
+    });
+    expect(context.date).toBe("1500");
+  });
+
+  it("keeps a module theme shown when a date is given, resolving its historical look", async () => {
+    const calls = stubFetch({ [OHM_HISTORICAL]: ohmBasemap() });
+    await game.settings.set(MODULE_ID, "lastView", {
+      styleKey: "liberty",
+      center: [-66.9, 10.5],
+      pageZoom: 12,
+      date: "1500"
+    });
+    const context = await new MapDialog()._prepareContext();
+    expect(context.styles.map(theme => theme.key)).toEqual([
+      "liberty",
+      "bright",
+      "positron",
+      "dark",
+      "fiord",
+      "neon",
+      "historical",
+      "railway",
+      "japanese-scroll",
+      "woodblock"
+    ]);
+    expect(context.styles.find(theme => theme.key === "liberty")).toMatchObject({
+      selected: true,
+      disabled: false,
+      dual: true
+    });
+    expect(calls).toEqual([OHM_HISTORICAL]);
+  });
+
+  it("ignores a saved date that is invalid or in the future, showing the modern themes instead", async () => {
+    stubFetch({ [LIBERTY]: basemap() });
+    await game.settings.set(MODULE_ID, "lastView", {
+      styleKey: "liberty",
+      center: [-66.9, 10.5],
+      pageZoom: 12,
+      date: "2999"
+    });
+    const context = await new MapDialog()._prepareContext();
+    expect(context.date).toBe("");
+    expect(context.styles.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord", "neon"]);
+  });
+
+  it("restores a historical scene's date and its dated theme list", async () => {
+    stubFetch({ [OHM_HISTORICAL]: ohmBasemap() });
+    const made = {
+      id: "history",
+      name: "history",
+      width: 3840,
+      height: 2160,
+      flags: {
+        [MODULE_ID]: {
+          setId: null,
+          bounds: { west: 0, south: 0, east: 1, north: 1 },
+          view: { styleKey: "historical", center: [-66.9, 10.5], zoom: 16, date: "1492" }
+        }
+      }
+    };
+    game.scenes = Object.assign([made], { get: id => (id === "history" ? made : null) });
+    MapDialog.prototype.render ??= vi.fn();
+    const context = await MapDialog.open({ scene: made })._prepareContext();
+    expect(context.date).toBe("1492");
+    expect(context.styles.map(theme => theme.key)).toEqual([
+      "liberty",
+      "bright",
+      "positron",
+      "dark",
+      "fiord",
+      "neon",
+      "historical",
+      "railway",
+      "japanese-scroll",
+      "woodblock"
+    ]);
+    expect(context.styles.find(theme => theme.key === "historical")).toMatchObject({
+      selected: true,
+      disabled: false,
+      dated: true
     });
   });
 });

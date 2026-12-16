@@ -72,7 +72,8 @@ Click the coordinates in the bar to copy those of the centre of the map.
 
 ![Gamla stan, in Stockholm, in the six themes: Liberty, Bright, Positron, Dark, Fiord and Neon](docs/images/themes.webp)
 
-**Map style** in the window's bar is the theme the map is drawn in. The module brings six:
+**Map style** in the window's bar is the theme the map is drawn in. With the **Date** box empty, the module brings
+six modern themes:
 
 - **Liberty**, in full colour, with blue water and buildings in 3D, and **Bright**, in the soft colours of a printed
   street map: the two are OpenFreeMap's own styles.
@@ -86,9 +87,30 @@ grounds of schools and hospitals. The names on the map are set in a lighter colo
 scene reads at a distance under pins, tokens and walls. A map scene keeps the theme it was made with, and **Update
 the scene** draws it again in another.
 
-A world or a module can bring themes of its own, which the list shows below a line. One that cannot be read is
-listed but greyed out, with the reason in its tooltip. To make your own, see [Themes](docs/technical.md#themes) in the
-technical reference: it walks through a whole theme, Crimson, which `examples/themes.json` has with two more to copy.
+### Historical maps
+
+**Date** in the window's bar is optional. Left empty, the map is modern and the themes are the six above. Given a
+date in the past, the map is drawn from [OpenHistoricalMap](https://www.openhistoricalmap.org/) data at that date.
+The six themes above keep their colours and their look on the historical map, and four more styles are offered:
+
+- **Historical**, **Railway**, **Japanese Scroll** and **Woodblock** — OpenHistoricalMap's own styles, ported into
+  the module with their faults fixed. Only the legends and features that existed at the chosen date are drawn.
+- A date is a year (`1492`), a year and month (`1492-10`) or a full date (`1492-10-12`). A negative year counts
+  BCE: `-500` is 501 BCE. A future date is refused.
+- Clearing the date returns to the modern themes. A historical scene keeps its date, so **Update the scene** draws it
+  at the same date, or at another one typed in the box.
+
+OpenHistoricalMap has historical coverage where people have mapped it, so some places and periods are sparse;
+features with no recorded dates are drawn at every date. Walls on a historical scene follow the buildings standing at
+the chosen date; modern OpenStreetMap doors, garden walls and fences are not added to historical scenes. The modern
+hillshade layer in OpenHistoricalMap's Historical and Railway styles is hidden by default.
+
+The **Map style** list is grouped under headings: **Modern** for the module's six themes, **Historical** for
+OpenHistoricalMap's four styles (shown when a date is set), and **Custom / Imported** for themes a world or a module
+brings. One that cannot be read is listed but greyed out, with the reason in its tooltip. To make your own, see
+[Themes](docs/technical.md#themes) in the technical reference: it walks through a whole theme, Crimson, which
+`examples/themes.json` has with two more to copy. Crimson works in both modern and historical maps, with the same
+colours.
 
 ## Map details
 
@@ -164,6 +186,8 @@ setting **OpenStreetMap servers for doors and fences** says which are asked; lef
 - **Update the scene** makes the walls again for the new map, and keeps the walls drawn by hand. Untick the box and
   update to take the walls away; token vision is turned off with them.
 - On a scene with walls, buildings are drawn flat, so that they lie on their walls: see [Map details](#map-details).
+- On a historical map (with a **Date** set), walls follow only the buildings standing at that date, and no modern
+  OpenStreetMap doors, garden walls or fences are added.
 
 ## Pins
 
@@ -266,11 +290,13 @@ The last two apply only on this computer, for each person.
 
 ## Credits
 
-Map data © OpenStreetMap contributors (ODbL); styles and tiles by OpenFreeMap and OpenMapTiles, with corrections
-this module applies to their styles as it reads them. The credit is drawn in the corner of every scene image, with
-a theme's own when it has one. MapLibre GL JS 4.7.1 (BSD-3-Clause) is in `vendor/`.
+Map data © OpenStreetMap contributors (ODbL); modern styles and tiles by OpenFreeMap and OpenMapTiles, with
+corrections this module applies to their styles as it reads them. Historical styles and tiles by OpenHistoricalMap
+(CC0, with Natural Earth and OpenStreetMap-derived layers credited on the map). The credit is drawn in the corner of
+every scene image, with a theme's own when it has one. MapLibre GL JS 5.24.2 (BSD-3-Clause) is in `vendor/`, and the
+OpenHistoricalMap `maplibre-gl-dates` plugin (CC0) is in `vendor/maplibre-gl-dates.mjs`.
 
 ## License
 
 MIT: see [LICENSE](LICENSE). MapLibre GL JS keeps its own BSD-3-Clause licence, in
-`vendor/maplibre-gl.LICENSE.txt`.
+`vendor/maplibre-gl.LICENSE.txt`, and the dates plugin its CC0 note in `vendor/maplibre-gl-dates.LICENSE.txt`.

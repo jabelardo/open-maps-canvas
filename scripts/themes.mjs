@@ -5,6 +5,8 @@
 // colour. Themes come from those, the flags of the active modules, and the world's own themes.json, in that order:
 // the first to claim a key wins it.
 import { loc, MODULE_ID, THEMES } from "./constants.mjs";
+import { isOhmStyle } from "./ohm.mjs";
+import { OHM_BASE, ohmBuiltinTheme, translateTheme } from "./ohm-theme.mjs";
 import { fixStyle } from "./style-fixes.mjs";
 
 /** Where a world keeps its own themes, beside the scene images the module makes. */
@@ -115,7 +117,8 @@ export function applyTheme(base, theme) {
     .filter(([key]) => key.includes("*"))
     .map(([key, value]) => [patternOf(key), value]);
   const written = theme.layers ?? {};
-  const hidden = new Set(theme.hide ?? []);
+  const hidePatterns = (theme.hide ?? []).filter(key => key.includes("*")).map(patternOf);
+  const hidden = new Set((theme.hide ?? []).filter(key => !key.includes("*")));
   for (const layer of style.layers ?? []) {
     const property = COLOUR_BY_TYPE[layer.type];
     const colour = property && colourFor(layer, colours, patterns);
@@ -129,7 +132,8 @@ export function applyTheme(base, theme) {
     }
     if (theme.halo && layer.type === "symbol" && layer.layout?.["text-field"] !== undefined)
       layer.paint = { ...layer.paint, "text-halo-color": theme.halo };
-    if (keysOf(layer).some(key => hidden.has(key))) layer.layout = { ...layer.layout, visibility: "none" };
+    if (keysOf(layer).some(key => hidden.has(key)) || hidePatterns.some(pattern => pattern.test(layer.id)))
+      layer.layout = { ...layer.layout, visibility: "none" };
     // What a theme writes for a layer itself is applied last, so it has the last word
     const over = written[layer.id];
     if (over?.paint) layer.paint = { ...layer.paint, ...over.paint };
@@ -146,7 +150,7 @@ function unmatched(theme, style) {
   const named = key => (key.includes("*") ? ids.some(id => patternOf(key).test(id)) : keys.has(key));
   return [
     ...Object.keys(theme.colours ?? {}).filter(k => !named(k)),
-    ...(theme.hide ?? []).filter(k => !keys.has(k)),
+    ...(theme.hide ?? []).filter(k => !named(k)),
     ...Object.keys(theme.layers ?? {}).filter(k => !keys.has(k))
   ];
 }
@@ -187,10 +191,23 @@ function fetchStyle(url) {
   return entry.read;
 }
 
+/** Where a style written as a path inside the module is served from. */
+function moduleUrl(path) {
+  return foundry.utils.getRoute(`modules/${MODULE_ID}/${path}`);
+}
+
+/** A style URL, or a module path such as styles/ohm/historical.json, made a URL; null for neither. */
+function styleUrl(path) {
+  if (typeof path !== "string") return null;
+  if (ABSOLUTE.test(path)) return path;
+  return path.startsWith("styles/") ? moduleUrl(path) : null;
+}
+
 /** Where a theme's base style is: one of the module's own themes, or a URL of its own. */
 function baseUrl(entry) {
-  if (THEMES[entry.base]) return THEMES[entry.base].base;
-  if (ABSOLUTE.test(entry.base)) return entry.base;
+  const base = THEMES[entry.base] ? THEMES[entry.base].base : entry.base;
+  const url = styleUrl(base);
+  if (url) return url;
   throw new Error(`${MODULE_ID} | themes: ${entry.key}: no style called ${entry.base}`);
 }
 
@@ -272,6 +289,8 @@ function normalize(raw, source, module = null) {
     ...(module ? { module } : {}),
     ...(url ? { url } : {}),
     ...(base ? { base } : {}),
+    ...(THEMES[base]?.dated || raw.dated ? { dated: true } : {}),
+    ...(THEMES[base]?.dual ? { dual: true } : {}),
     ...(colours ? { colours } : {}),
     ...(halo ? { halo: halo.trim() } : {}),
     ...(layers ? { layers } : {}),
@@ -296,6 +315,8 @@ function builtinThemes() {
     label: theme.label,
     source: "builtin",
     base: theme.base,
+    ...(theme.dated ? { dated: true } : {}),
+    ...(theme.dual ? { dual: true } : {}),
     ...(theme.colours ? { colours: theme.colours } : {}),
     ...(theme.halo ? { halo: theme.halo } : {}),
     ...(theme.layers ? { layers: theme.layers } : {}),
@@ -394,20 +415,24 @@ export async function validateTheme(entry) {
   }
   if (style?.version !== 8 || !isPlainObject(style.sources) || !style.layers?.length)
     return { ok: false, reason: "Themes.NotAStyle" };
-  if (entry.url) return { ok: true, buildings: hasBuildings(style) };
+  const dated = !!entry.dated || isOhmStyle(style);
+  if (entry.url) return { ok: true, buildings: hasBuildings(style), dated };
   for (const key of unmatched(entry, style)) console.warn(`${MODULE_ID} | themes: ${entry.key}: no layer ${key}`);
   const applied = applyTheme(style, entry);
-  return { ok: true, buildings: hasBuildings(applied) };
+  return { ok: true, buildings: hasBuildings(applied), dated };
 }
 
 /**
  * Whether a style draws buildings: without them the scene gets no walls, whatever else it draws. The window asks
- * this of the style its map has loaded, so that it can say so rather than leave the walls box to be ticked.
+ * this of the style its map has loaded, so that it can say so rather than leave the walls box to be ticked. OHM's
+ * tiles call their group `buildings`; OpenMapTiles' call it `building`.
  * @param {object} style  a MapLibre style, as read, or as a map has it loaded
  */
 export function hasBuildings(style) {
   return (style?.layers ?? []).some(
-    layer => layer["source-layer"] === "building" && layer.layout?.visibility !== "none"
+    layer =>
+      (layer["source-layer"] === "building" || layer["source-layer"] === "buildings") &&
+      layer.layout?.visibility !== "none"
   );
 }
 
@@ -416,25 +441,62 @@ export function hasBuildings(style) {
  * credit the theme adds to the scene's, and whether it draws buildings, which a scene needs for walls.
  * @param {string} key
  * @param {object[]} [themes]  the themes, as listThemes() gave them just before: they are not read again
+ * @param {object} [options]
+ * @param {boolean} [options.dated]  whether a date is set: a dual-mode theme then draws OHM's Historical style
+ *   with its palette translated, instead of its modern base. Left out, a dual theme is modern and a dated-only
+ *   theme is dated.
  * @returns {Promise<{key: string, label: string, style: string|object, attribution: string|null,
- *   buildings: boolean}|null>}  null when no theme has that key
+ *   buildings: boolean, dated: boolean}|null>}  null when no theme has that key
  */
-export async function themeFor(key, themes = null) {
+export async function themeFor(key, themes = null, { dated = null } = {}) {
   const entry = (themes ?? (await listThemes())).find(theme => theme.key === key);
   if (!entry) return null;
   const about = { key: entry.key, label: entry.label, attribution: entry.attribution ?? null };
   if (entry.url) {
-    // MapLibre reads the style itself, from its URL; it is read here only to know whether it draws buildings, and
-    // one that cannot be read is left for the map to say so
-    const buildings = await fetchStyle(entry.url).then(hasBuildings, () => true);
-    return { ...about, style: entry.url, buildings };
+    // MapLibre reads the style itself, from its URL; it is read here only to know whether it draws buildings and
+    // whether it is an OHM style, and one that cannot be read is left for the map to say so
+    const style = await fetchStyle(entry.url).then(
+      style => style,
+      () => null
+    );
+    return {
+      ...about,
+      style: entry.url,
+      buildings: style ? hasBuildings(style) : true,
+      dated: !!entry.dated || (style ? isOhmStyle(style) : false)
+    };
+  }
+  const dual = !!entry.dual || !!THEMES[entry.base]?.dual;
+  if ((dated ?? !!entry.dated) && dual) {
+    // The same theme drawn historically: OHM's Historical layers with the theme's palette translated to them.
+    const ohmBase = await fetchStyle(styleUrl(OHM_BASE));
+    let style;
+    if (entry.source === "builtin" && THEMES[entry.key]?.dual) {
+      style = applyTheme(ohmBase, ohmBuiltinTheme(entry.key));
+    } else {
+      // A world theme is one palette with its base's, not two layers of paint: an entry that colours only
+      // `landuse` must leave the base's parks and woodland as they were, as it does on the modern style
+      const baseTheme = THEMES[entry.base]?.dual ? ohmBuiltinTheme(entry.base) : {};
+      const own = translateTheme(entry);
+      const baseLayers = baseTheme.layers ?? {};
+      const ownLayers = own.layers ?? {};
+      style = applyTheme(ohmBase, {
+        colours: { ...baseTheme.colours, ...own.colours },
+        ...(own.halo || baseTheme.halo ? { halo: own.halo ?? baseTheme.halo } : {}),
+        ...(Object.keys(baseLayers).length || Object.keys(ownLayers).length
+          ? { layers: { ...baseLayers, ...ownLayers } }
+          : {}),
+        hide: [...new Set([...(baseTheme.hide ?? []), ...(own.hide ?? [])])]
+      });
+    }
+    return { ...about, style, buildings: hasBuildings(style), dated: true };
   }
   // A theme built on one of ours is laid over it, whole: what the theme writes has the last word, even a group's
   // colour over one that ours gave a single layer of that group
   const ours = THEMES[entry.base];
   const base = await fetchStyle(baseUrl(entry));
   const style = applyTheme(ours ? applyTheme(base, ours) : base, entry);
-  return { ...about, style, buildings: hasBuildings(style) };
+  return { ...about, style, buildings: hasBuildings(style), dated: !!entry.dated || isOhmStyle(style) };
 }
 
 /**
