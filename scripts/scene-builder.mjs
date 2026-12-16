@@ -18,6 +18,7 @@ import {
 } from "./grid.mjs";
 import { fetchExtras, sceneWalls } from "./osm-extras.mjs";
 import { slugify } from "./pin-sets.mjs";
+import { isStyleError } from "./themes.mjs";
 import { buildingTiles, replaceBuildingWalls, wallsAllowed } from "./walls.mjs";
 
 const FilePickerImpl = () => foundry.applications.apps.FilePicker.implementation;
@@ -26,35 +27,47 @@ const FilePickerImpl = () => foundry.applications.apps.FilePicker.implementation
 /*  Rendering                                   */
 /* -------------------------------------------- */
 
-function attributionOf(map) {
-  const found = new Set();
+/** A credit as a style writes it, in HTML, as plain text. */
+function plainCredit(text) {
+  return String(text ?? "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&copy;/g, "©")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
+/**
+ * The credit drawn on a scene: those of the map's sources, and the one its theme adds. A theme that adds one says
+ * whose data the map is; otherwise it is OpenStreetMap's, and the credit says so when the sources do not.
+ * @param {string[]} credits  the sources' credits, as they write them
+ * @param {string|null} [extra]  the theme's
+ */
+export function creditLine(credits, extra = null) {
+  const own = plainCredit(extra);
+  const all = [...new Set([...credits.map(plainCredit), own].filter(Boolean))].join(" ");
+  if (own || all.includes("OpenStreetMap")) return all;
+  return `${all} © OpenStreetMap contributors`.trim();
+}
+
+function attributionOf(map, extra) {
+  const credits = [];
   try {
-    for (const id of Object.keys(map.getStyle().sources ?? {})) {
-      const text = map.getSource(id)?.attribution;
-      if (text)
-        found.add(
-          text
-            .replace(/<[^>]+>/g, "")
-            .replace(/&copy;/g, "©")
-            .replace(/&amp;/g, "&")
-            .trim()
-        );
-    }
+    for (const id of Object.keys(map.getStyle().sources ?? {})) credits.push(map.getSource(id)?.attribution);
   } catch {
-    /* the fallback below is enough */
+    /* the credit is made of what was found */
   }
-  const all = [...found].join(" ");
-  return all.includes("OpenStreetMap") ? all : `${all} © OpenStreetMap contributors`.trim();
+  return creditLine(credits.filter(Boolean), extra);
 }
 
 /**
  * Render a map view off screen. The view is laid out as a 1920 × 1080 page, whatever the size of the image,
  * so names and roads keep the weight they have on a screen.
- * @param {object} view  {style, center: [lng, lat], zoom, width, height, walls}; zoom is for a 1920 px wide page
+ * @param {object} view  {style, center: [lng, lat], zoom, width, height, walls, attribution}; zoom is for a
+ *   1920 px wide page; attribution is the theme's credit, added to the map's
  * @returns {Promise<{blob: Blob, bounds: object, tiles: object[]|null}>}  tiles: the outlines of the buildings,
  *   when walls are asked for and the map is small enough for them
  */
-export async function renderMapImage({ style, center, zoom, width, height, walls = false }) {
+export async function renderMapImage({ style, center, zoom, width, height, walls = false, attribution = null }) {
   const holder = document.createElement("div");
   holder.style.cssText =
     `position:fixed;left:-99999px;top:0;width:${BASE_WIDTH}px;height:${BASE_HEIGHT}px;` +
@@ -75,7 +88,13 @@ export async function renderMapImage({ style, center, zoom, width, height, walls
     });
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("The map took too long to load.")), 90000);
-      map.on("error", event => console.warn(`${MODULE_ID} |`, event.error ?? event));
+      map.on("error", event => {
+        console.warn(`${MODULE_ID} |`, event.error ?? event);
+        // A style MapLibre refuses never loads: there is no point waiting for it
+        if (!isStyleError(event.error)) return;
+        clearTimeout(timer);
+        reject(new Error(loc("Themes.StyleError", { error: event.error.message })));
+      });
       map.once("idle", () => {
         clearTimeout(timer);
         resolve();
@@ -97,7 +116,7 @@ export async function renderMapImage({ style, center, zoom, width, height, walls
     ctx.drawImage(map.getCanvas(), 0, 0, width, height);
 
     // The credit the map data's licence asks for, set in the corner of the image
-    const credit = attributionOf(map);
+    const credit = attributionOf(map, attribution);
     const size = Math.round(height / 90);
     ctx.font = `${size}px sans-serif`;
     const pad = Math.round(size * 0.5);
@@ -235,7 +254,8 @@ function warnNoExtras(warning) {
  * all over. With `grid: "square"`, it gets squares for tokens, of `square` ("2 m", or {distance, units}; the game
  * system's when left out), and the map is drawn a little closer or farther, so that a square is a whole number of
  * pixels.
- * @param {object} options  {name, setId, styleKey, style, center, zoom, width, height, walls, grid, square}
+ * @param {object} options  {name, setId, styleKey, style, center, zoom, width, height, walls, grid, square,
+ *   attribution}
  * @returns {Promise<Scene>}
  */
 export async function createMapScene({
@@ -249,14 +269,15 @@ export async function createMapScene({
   height,
   walls = false,
   grid = "none",
-  square = null
+  square = null,
+  attribution = null
 }) {
   const chosen = chosenSquare(square);
   const squares = squaresFor(grid, center, zoom, width, chosen ?? systemSquare());
   if (squares) zoom = squares.zoom;
   const expected = pageBounds(center, zoom, BASE_WIDTH, BASE_HEIGHT);
   const job = walls && wallsAllowed(expected, 1.05) ? extrasFor(expected, null) : null;
-  const rendered = await renderMapImage({ style, center, zoom, width, height, walls });
+  const rendered = await renderMapImage({ style, center, zoom, width, height, walls, attribution });
   const { blob, bounds } = rendered;
   const made = await mapWalls(rendered, job, { width, height });
   const withWalls = !!made.walls;
@@ -282,7 +303,8 @@ export async function createMapScene({
           height,
           walls: withWalls,
           grid: squares ? "square" : "none",
-          square: keptSquare(squares?.square ?? chosen)
+          square: keptSquare(squares?.square ?? chosen),
+          attribution
         },
         osm: made.osm
       }
@@ -318,7 +340,8 @@ async function setBackground(scene, src) {
  * it had. Tokens, drawings, walls drawn by hand and the rest stay where they are on the canvas. See gridChanges for
  * the grid.
  * @param {Scene} scene
- * @param {object} [changes]  {setId, styleKey, style, center, zoom, width, height, walls, grid, square}
+ * @param {object} [changes]  {setId, styleKey, style, center, zoom, width, height, walls, grid, square,
+ *   attribution}
  * @returns {Promise<Scene>}
  */
 export async function regenerateScene(scene, { setId, ...changes } = {}) {
@@ -351,7 +374,8 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
     width: view.width,
     height: view.height,
     [`flags.${MODULE_ID}.bounds`]: bounds,
-    [`flags.${MODULE_ID}.view`]: view,
+    // Set whole: merged into the view it had, the style it holds would keep the sources and keys of the one before
+    [`flags.${MODULE_ID}.view`]: foundry.data.operators.ForcedReplacement.create(view),
     ...visionChanges(flags.view?.walls, view.walls),
     ...gridChanges({
       had: flags.view?.grid,

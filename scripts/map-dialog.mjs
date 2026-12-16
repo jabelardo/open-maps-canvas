@@ -2,7 +2,7 @@
 // Opened for a new scene, it is where the last new map was left, and the scene gets a new pin set of its own unless
 // the GM chooses one to share. Opened for a map scene, it shows that scene's map as it was made (view, style, size and
 // pin set), and can draw the scene again with what was changed.
-import { BASE_WIDTH, esc, iconPath, isMapScene, loc, MODULE_ID, SIZES, STYLES } from "./constants.mjs";
+import { BASE_WIDTH, esc, iconPath, isMapScene, loc, MODULE_ID, SIZES } from "./constants.mjs";
 import { formatDistance, metresAcross, zoomForWidth } from "./geo.mjs";
 import {
   describeSquare,
@@ -18,6 +18,7 @@ import { editPin } from "./pin-editor.mjs";
 import * as sets from "./pin-sets.mjs";
 import { formatCoordinates, PlaceFinder } from "./place-search.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
+import { hasBuildings, isStyleError, listThemes, themeFor, validateTheme } from "./themes.mjs";
 import { FILTER_HOOK, hiddenTypes, onTypeClick, typeButtonsHtml, typeShown } from "./type-filter.mjs";
 import { isMadeWall, WALLS_MAX_METRES, wallsAllowed } from "./walls.mjs";
 
@@ -44,11 +45,6 @@ const DEFAULT_VIEW = {
 function reportError(err) {
   console.error(err);
   ui.notifications.error(err.message);
-}
-
-function styleUrl(key) {
-  if (key === "custom") return game.settings.get(MODULE_ID, "customStyle") || STYLES.liberty.url;
-  return (STYLES[key] ?? STYLES.liberty).url;
 }
 
 export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
@@ -110,12 +106,21 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #markers = new Map();
   #observer = null;
   #view = null;
+  /** What the map draws for the theme chosen: {key, label, style, attribution, buildings}, as themes.mjs resolves
+   *  it; null while there is no style the map can draw. */
+  #theme = null;
+  /** The themes as listThemes() gave them when the window was drawn, so a theme chosen is not looked up again. */
+  #entries = null;
+  /** Counts the themes asked for, so that one that resolves after another was chosen is dropped. */
+  #styleAsked = 0;
   #busy = false;
   #hook = null;
   #typeHook = null;
   #selected = new Set();
   /** Whether the map is small enough for walls, as the window shows it now. */
   #wallsOk = false;
+  /** Whether the theme the map draws draws buildings: without them there is nothing to put walls along. */
+  #buildingsOk = true;
   /** The square for tokens on the scene, in its pixels, at the window's zoom and the scene's size. */
   #squarePx = 0;
   /** The question whether to draw the map at a scale the squares fit, while it is asked. */
@@ -139,6 +144,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Show a scene's map, or the last new map without one. What the window showed for a new scene is kept first. */
   #show(sceneId) {
     if (this.rendered && !this.#sceneId) this.#saveView();
+    // The map of the scene shown before goes now, not when the window is drawn again: until then it would still
+    // move, and write where it is into the view of the scene shown next
+    this.#destroyMap();
     this.#view = null;
     this.#size = null;
     this.#pending = null;
@@ -193,14 +201,72 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   /** @override */
   async _prepareContext() {
-    const custom = game.settings.get(MODULE_ID, "customStyle");
-    const styles = Object.entries(STYLES).map(([key, s]) => ({ key, label: s.label }));
-    if (custom) styles.push({ key: "custom", label: loc("StyleCustom") });
-    if (!styles.some(s => s.key === this.view.styleKey)) this.view.styleKey = "liberty";
-    for (const s of styles) s.selected = s.key === this.view.styleKey;
+    this.#entries = await listThemes();
+    const themes = await this.#themes(this.#entries);
+    // The theme the window shows is resolved here, so that the map is made without awaiting anything. Its base
+    // style is read the first time in a session, and a base that cannot be read leaves the window without a map
+    // rather than without a window: the pins, the sets and the rest of it still work.
+    this.#theme = await themeFor(this.view.styleKey, this.#entries).catch(err => {
+      reportError(err);
+      return null;
+    });
     const size = this.size;
     const sizes = Object.keys(SIZES).map(key => ({ key, label: key.replace("x", " × "), selected: key === size }));
-    return { styles, sizes, scene: this.scene?.name ?? null };
+    return { styles: themes, sizes, scene: this.scene?.name ?? null };
+  }
+
+  /**
+   * The themes the window offers, in the order the registry gives them, each marked with whether it can be
+   * drawn. One that cannot is listed but not offered, so a theme the world brought that is broken, or that names
+   * a style that is not there, says so in the list rather than after a scene is asked for. The themes built in
+   * are not checked: they are the module's own, checking them would fetch five styles before the window opened,
+   * and the one the window shows is read anyway. The theme the window shows must be one that can be drawn; a
+   * scene whose own theme is gone falls back to the first that can, keeping the URL in its flags for the scene to
+   * be drawn again. The themes are checked all at once, each with a time limit (themes.mjs).
+   */
+  async #themes(entries) {
+    const checks = await Promise.all(
+      entries.map(entry => (entry.source === "builtin" ? { ok: true } : validateTheme(entry)))
+    );
+    const themes = entries.map((entry, i) => ({
+      ...entry,
+      disabled: !checks[i].ok,
+      reason: checks[i].ok ? null : loc(checks[i].reason)
+    }));
+    if (!themes.some(theme => theme.key === this.view.styleKey && !theme.disabled)) {
+      const shown = themes.find(theme => !theme.disabled);
+      if (shown) {
+        if (this.view.styleKey)
+          console.warn(`${MODULE_ID} | ${this.view.styleKey}: no such theme, or it cannot be drawn: ${shown.key}`);
+        this.view.styleKey = shown.key;
+      }
+    }
+    for (const theme of themes) theme.selected = theme.key === this.view.styleKey;
+    return themes;
+  }
+
+  /**
+   * Draw the theme chosen in the list. One that cannot be resolved leaves the map as it was, and says why. A theme
+   * that resolves after another was chosen, or after the map is gone, is dropped. The style is set whole rather
+   * than as a diff of the one before: a diff loads no style, and the map says what it draws when a style loads.
+   */
+  async #setStyle(key) {
+    const asked = ++this.#styleAsked;
+    let theme;
+    try {
+      theme = await themeFor(key, this.#entries);
+    } catch (err) {
+      if (asked !== this.#styleAsked) return;
+      console.warn(`${MODULE_ID} | themes: ${key}: ${err.message}`);
+      throw new Error(loc("Themes.Failed", { key }));
+    }
+    if (asked !== this.#styleAsked || !this.#map) return;
+    if (!theme) throw new Error(loc("Themes.Unknown", { key }));
+    this.view.styleKey = key;
+    this.#theme = theme;
+    this.#buildingsOk = theme.buildings;
+    this.#map.setStyle(theme.style, { diff: false });
+    this.#onMove();
   }
 
   /** @override */
@@ -208,6 +274,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     super._onRender?.(context, options);
     const root = this.element;
     this.#destroyMap();
+    // What the map draws is known before it loads, from the theme; the style it loads says it again
+    this.#buildingsOk = this.#theme?.buildings ?? false;
 
     // The map keeps the shape of the scene: 16:9, as large as the window allows
     const stage = root.querySelector(".omc-stage");
@@ -232,7 +300,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
     this.#map = new maplibregl.Map({
       container: holder,
-      style: styleUrl(this.view.styleKey),
+      style: this.#theme?.style,
       center: this.view.center,
       zoom: this.#windowZoom(),
       // The window resizes the map itself, keeping the page it shows
@@ -253,6 +321,22 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     this.#map.on("moveend", () => this.#onMove());
     this.#map.on("move", () => this.#refreshGrid());
+    // A theme that draws no buildings gives the scene no walls: the style the map has loaded is what says so, and
+    // it says it again every time another theme is drawn
+    this.#map.on("style.load", () => {
+      this.#buildingsOk = hasBuildings(this.#map.getStyle());
+      this.#onMove();
+    });
+    // MapLibre refuses a whole style for one fault in it, and draws nothing: say so, once, and leave the window
+    // without a style to make scenes of, rather than one that never loads
+    this.#map.on("error", event => {
+      if (!this.#theme || !isStyleError(event.error)) return;
+      const key = this.#theme.key;
+      this.#theme = null;
+      this.#buildingsOk = false;
+      this.#onMove();
+      reportError(new Error(loc("Themes.Refused", { key, error: event.error.message })));
+    });
     // The squares the scene will have, drawn over the map, under its pins
     const preview = document.createElement("div");
     preview.className = "omc-grid-preview";
@@ -270,8 +354,12 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#fitSet();
     });
     root.querySelector("select[name=style]").addEventListener("change", event => {
-      this.view.styleKey = event.target.value;
-      this.#map.setStyle(styleUrl(this.view.styleKey));
+      const select = event.target;
+      this.#setStyle(select.value).catch(err => {
+        // The map keeps the style it had, and the list goes back to it
+        select.value = this.view.styleKey;
+        reportError(err);
+      });
     });
     root.querySelector("select[name=size]").addEventListener("change", event => {
       // A scene's size changes when it is drawn again; for new scenes it is the world's setting
@@ -350,6 +438,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   #destroyMap() {
+    // A theme still being read is for a map that is gone
+    this.#styleAsked++;
     this.#observer?.disconnect();
     this.#observer = null;
     for (const marker of this.#markers.values()) marker.remove();
@@ -584,20 +674,27 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /**
-   * The walls box says whether walls can be made at this zoom: it can be ticked only when the map is small enough,
-   * and says how far it is across when it is not. The GM's choice is kept while the box cannot be ticked.
+   * The walls box says whether walls can be made: it can be ticked only when the map is small enough and the theme
+   * draws buildings, and it says which of the two stands in the way. The GM's choice is kept while the box cannot
+   * be ticked, so choosing another theme, or zooming in, gives the walls back.
    */
   #refreshWalls(across) {
     const box = this.element?.querySelector("input[name=walls]");
     if (!box) return;
     const label = box.closest("label");
-    box.disabled = !this.#wallsOk;
-    box.checked = this.#wallsOk && !!this.view.walls;
-    label.classList.toggle("omc-unavailable", !this.#wallsOk);
-    label.querySelector("span").textContent = loc(this.#wallsOk ? "Walls.Label" : "Walls.ZoomIn");
-    label.dataset.tooltip = this.#wallsOk
+    const can = this.#wallsOk && this.#buildingsOk;
+    box.disabled = !can;
+    box.checked = can && !!this.view.walls;
+    label.classList.toggle("omc-unavailable", !can);
+    label.querySelector("span").textContent = loc(
+      can ? "Walls.Label" : this.#buildingsOk ? "Walls.ZoomIn" : "Walls.NoBuildings"
+    );
+    // A theme that draws no buildings comes first: zooming in would not mend that one
+    label.dataset.tooltip = can
       ? loc("Walls.Hint")
-      : loc("Walls.TooWide", { now: formatDistance(across), max: formatDistance(WALLS_MAX_METRES) });
+      : this.#buildingsOk
+        ? loc("Walls.TooWide", { now: formatDistance(across), max: formatDistance(WALLS_MAX_METRES) })
+        : loc("Walls.NoBuildingsHint");
   }
 
   /* -------------------------------------------- */
@@ -930,7 +1027,10 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const [width, height] = SIZES[this.size] ?? SIZES["3840x2160"];
     return {
       styleKey: this.view.styleKey,
-      style: styleUrl(this.view.styleKey),
+      // What the map draws: the URL of a style, or the style made of a base and a palette, which the scene keeps
+      style: this.#theme.style,
+      // The credit the theme adds to that of the map's data
+      attribution: this.#theme.attribution ?? null,
       center: [c.lng, c.lat],
       zoom: zoomForWidth(this.#map.getZoom(), this.#width(), BASE_WIDTH),
       width,
@@ -941,9 +1041,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     };
   }
 
-  /** Whether the scene gets walls: the box is ticked, and the map is small enough for it to be. */
+  /** Whether the scene gets walls: the box is ticked, the map is small enough, and the theme draws buildings. */
   #withWalls() {
-    return this.#wallsOk && !!this.view.walls;
+    return this.#wallsOk && this.#buildingsOk && !!this.view.walls;
   }
 
   /** What the scene will be made with: its pins, and its walls when it gets them, or loses those it had. */
@@ -1004,7 +1104,15 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
+  /** Whether the window has a map, in a style it can draw, to make a scene of; if not, the GM is told why. */
+  #canDraw() {
+    if (this.#map && this.#theme) return true;
+    ui.notifications.warn(loc("Themes.NoMap"));
+    return false;
+  }
+
   static async #onGenerate() {
+    if (!this.#canDraw()) return;
     if (!(await this.#fitSquares())) return;
     const set = this.set;
     // A set's first scene is named after it; its next ones are numbered
@@ -1030,6 +1138,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onUpdateScene() {
     const scene = this.scene;
     if (!scene) return ui.notifications.warn(loc("Update.Gone"));
+    if (!this.#canDraw()) return;
     if (!(await this.#fitSquares())) return;
     const set = this.set;
     const ok = await DialogV2.confirm({

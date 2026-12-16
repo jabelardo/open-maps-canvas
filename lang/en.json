@@ -134,7 +134,9 @@
       "TooWide": "The map is {now} across. Walls are made for maps {max} across or less: zoom in.",
       "With": "With walls along the buildings, doors at their entrances, and garden walls and fences: the scene gets token vision.",
       "Removed": "Its walls from the buildings are taken away, and token vision is turned off. Walls drawn by hand stay.",
-      "NoExtras": "No OpenStreetMap server answered: the scene has the walls of its buildings, without doors, garden walls or fences. Drawing it again asks again. ({error})"
+      "NoExtras": "No OpenStreetMap server answered: the scene has the walls of its buildings, without doors, garden walls or fences. Drawing it again asks again. ({error})",
+      "NoBuildings": "Walls: no buildings",
+      "NoBuildingsHint": "This theme draws no buildings, so the scene can have no walls along them. A theme that draws buildings, such as Liberty, gives the scene walls, doors and fences."
     },
     "Find": {
       "Placeholder": "Find a place…",
@@ -147,6 +149,15 @@
       "AddPin": "{name}: click to add a pin here",
       "Copy": "Click to copy the coordinates of the centre",
       "Copied": "Copied: {coords}"
+    },
+    "Themes": {
+      "Failed": "The theme «{key}» could not be read; the map keeps the style it had.",
+      "Unknown": "There is no theme «{key}» in this world.",
+      "Unreachable": "Not offered: its style could not be read.",
+      "NotAStyle": "Not offered: it is not a MapLibre style.",
+      "NoMap": "The map has no style it can draw, so there is nothing to make a scene of: choose another in Map style.",
+      "Refused": "MapLibre will not draw the theme «{key}»: {error}. Choose another in Map style.",
+      "StyleError": "MapLibre will not draw this map's style: {error}"
     },
     "Update": {
       "Label": "Update the scene",
@@ -169,7 +180,7 @@
       },
       "CustomStyle": {
         "Name": "Custom map style",
-        "Hint": "URL of a MapLibre style (style.json), for instance one of MapTiler with your key. It is added to the list of styles."
+        "Hint": "URL of a MapLibre style (style.json), for instance one of MapTiler with your key. Offered as the theme «custom», kept for worlds that used it before themes."
       },
       "PinScreenSize": {
         "Name": "Largest pin size on screen",

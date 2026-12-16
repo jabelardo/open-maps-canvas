@@ -6,8 +6,10 @@ one can be shown to or hidden from the players.
 
 The idea comes from [ofm-map-canvas](https://github.com/openfantasymap/ofm-map-canvas). This module draws the
 map in the browser with MapLibre and the keyless [OpenFreeMap](https://openfreemap.org) styles (OpenStreetMap
-data), so it needs no licence key or render server. FantasyMaps worlds are not supported yet; `STYLES` in
-`scripts/constants.mjs` is where another provider would go.
+data), so it needs no licence key or render server. Its five themes are built on those styles, with the faults
+those styles have corrected as they are read and the names on the map set in a lighter colour, so that a scene
+reads at a distance under pins and tokens. `THEMES` in `scripts/constants.mjs` is where they are, and where
+another provider would go; FantasyMaps worlds are not supported yet.
 
 ## Install
 
@@ -92,10 +94,58 @@ server.
 
 - Walls are made for maps **1 km across or less**: a street or a neighbourhood. The bar shows how far the map is
   across; while it is wider, the box is greyed out and says **Walls: zoom in**, and its tooltip says how far.
+- Walls are made along the buildings the **theme** draws. A theme that draws none, such as one from another
+  provider's tiles, greys the box and says **Walls: no buildings**: see [Themes](#themes).
 - Each building, or each block of buildings that touch, is a solid outline, with no rooms. Where OpenStreetMap has
   few buildings or entrances mapped, there are few walls or doors.
 - **Update the scene** makes the walls again for the new map, and keeps the walls drawn by hand. Untick the box and
   update to take the walls away; token vision is turned off with them.
+
+### Themes
+
+**Map style** in the window's bar is the theme the map is drawn in: the five the module brings, **Liberty**,
+**Bright**, **Positron**, **Dark** and **Fiord**, and any a world or a module adds.
+
+The five are built on [OpenFreeMap](https://openfreemap.org)'s styles, drawn from their tiles, with two changes the
+module makes for a game map: the faults those styles have are corrected as they are read, and the names written on
+the map are set in a lighter colour, so a scene reads at a distance under pins, tokens and walls. A map scene keeps
+the theme it was made with, and **Update the scene** draws it again in another.
+
+A world brings its own in `worlds/<world>/open-maps-canvas/themes.json`, next to the scene images it makes;
+`examples/themes.json` is one to copy. A module brings them the same way a dataset module brings pins:
+
+```json
+"flags": { "open-maps-canvas": { "themes": [
+  { "key": "sepia", "label": "Sepia", "base": "positron", "colours": { "water": "#b9c6c4" }, "hide": ["aeroway"] }
+] } }
+```
+
+Themes are taken in order — the five built in, then those of the active modules, then the world's own — and the
+first to claim a key keeps it. A theme that cannot be read in ten seconds is still listed, but not offered, with the
+reason in its tooltip, and it is asked for again five minutes later. One that MapLibre will not draw says why when it
+is chosen, and there is no scene to make of it until another is chosen.
+
+A theme is one of two kinds.
+
+- **A style of its own**, with `url`: a MapLibre style (style.json) anywhere it can be read from. It brings its own
+  tiles, so it has to be a style drawn from the tiles it names: one written for MapTiler's or Carto's tiles draws
+  nothing on OpenFreeMap's, and the other way about. Carto Positron, in `examples/themes.json`, is one: drawn from
+  Protomaps' tiles, it has no buildings, so its scenes can have no walls.
+- **A palette over a base**, with `base` and `colours`. A `base` is a style URL, or the key of one of the five,
+  which keeps its look and its corrections under the palette. A colour is set by **group**: a group is a
+  `source-layer` name that any OpenMapTiles style shows — `water`, `waterway`, `landcover`, `landuse`, `park`,
+  `building`, `transportation`, `transportation_name`, `place`, `poi`, `boundary`, `aeroway`, `aerodrome_label`,
+  `water_name`, `housenumber` — or `background`, which is the layer of that name. It colours every layer of that
+  group, and a name that matches no layer, or a colour that is not one, is logged and left out.
+
+Three keys say what a palette cannot:
+
+- `layers`: paint and layout written for one layer id, as `{ "water": { "paint": { "fill-opacity": 0.8 } } }`.
+  Written after `colours` and `hide`, so it has the last word. A layer's entry with a value its property cannot take,
+  such as a word where a number goes, is logged and left out, and the layer is drawn as the base has it.
+- `hide`: layer ids or group names not to draw at all.
+- `attribution`: an extra credit line, for a base that is not OpenStreetMap data. It is drawn on the scene image
+  with the map's own credits, and a style of its own can have one too.
 
 ### The scene controls
 
@@ -286,8 +336,9 @@ for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-relea
 
 ## API
 
-`game.modules.get("open-maps-canvas").api`: `open()` (or `open({ scene })` for a map scene), `pinSets`,
-`createMapScene(options)`, `regenerateScene(scene, changes)`. The changes may give another `styleKey` and `style`,
+`game.modules.get("open-maps-canvas").api`: `open()` (or `open({ scene })` for a map scene), `pinSets`, `themes`
+(`listThemes()` and `themeFor(key)`, what the map window's list is built from), `createMapScene(options)`,
+`regenerateScene(scene, changes)`. The changes may give another `styleKey` and `style`,
 `center`, `zoom` (that of a 1920 px wide page), `width` and `height`, `setId`, `walls` (true or false), `grid`
 (`"square"` or `"none"`) and `square` (the side of a square, such as `"2 m"` or `{ distance: 5, units: "ft" }`; the
 game system's when the scene has none); left out, the scene keeps what it had. `createMapScene` takes the same, with a `name`.
@@ -297,8 +348,9 @@ The pins of the scene on the canvas are `canvas.openMapsCanvas.markers`. The mod
 
 ## Credits
 
-Map data © OpenStreetMap contributors (ODbL); styles and tiles by OpenFreeMap and OpenMapTiles. The credit is
-drawn in the corner of every scene image. MapLibre GL JS 4.7.1 (BSD-3-Clause) is in `vendor/`.
+Map data © OpenStreetMap contributors (ODbL); styles and tiles by OpenFreeMap and OpenMapTiles, with corrections
+this module applies to their styles as it reads them. The credit is drawn in the corner of every scene image, with
+a theme's own when it has one. MapLibre GL JS 4.7.1 (BSD-3-Clause) is in `vendor/`.
 
 ## License
 

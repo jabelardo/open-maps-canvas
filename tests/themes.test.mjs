@@ -1,0 +1,433 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MODULE_ID } from "../scripts/constants.mjs";
+import {
+  applyTheme,
+  clearThemeCache,
+  isColour,
+  isStyleError,
+  listThemes,
+  themeFor,
+  validateTheme,
+  WORLD_FILE
+} from "../scripts/themes.mjs";
+
+const LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
+
+/** A style with the layers a theme may name, one a palette cannot colour, and the three faults the module
+ *  corrects in OpenFreeMap's styles. */
+function style(over = {}) {
+  return {
+    version: 8,
+    sprite: "https://tiles.openfreemap.org/sprites/ofm_f384/ofm",
+    sources: { openmaptiles: { type: "vector", url: "https://tiles.openfreemap.org/planet" } },
+    layers: [
+      { id: "background", type: "background", paint: { "background-color": "#f8f4f0" } },
+      { id: "water", type: "fill", "source-layer": "water", paint: { "fill-color": "#a0c8f0" } },
+      { id: "waterway", type: "line", "source-layer": "waterway", paint: { "line-color": "#a0c8f0" } },
+      { id: "building", type: "fill", "source-layer": "building", paint: { "fill-color": "#d9d0c9" } },
+      {
+        id: "place_label_city",
+        type: "symbol",
+        "source-layer": "place",
+        layout: { "text-field": "{name}", visibility: "visible", "icon-image": ["step", ["zoom"], "circle-11", 9, ""] },
+        paint: { "text-color": "#333333", "text-halo-color": "#ffffff" }
+      },
+      {
+        id: "poi_r1",
+        type: "symbol",
+        "source-layer": "poi",
+        filter: [">=", ["get", "rank"], 1],
+        layout: { "icon-image": "circle_11" },
+        paint: { "text-color": "#666666" }
+      },
+      {
+        id: "landcover_wood",
+        type: "fill",
+        "source-layer": "landcover",
+        paint: { "fill-color": "rgb(32,32,32)", "fill-pattern": "wood-pattern" }
+      },
+      { id: "natural_earth", type: "raster", source: "ne2_shaded", paint: { "raster-opacity": 1 } }
+    ],
+    ...over
+  };
+}
+
+/** A stand-in for fetch: a body per url, a number for a failure, 404 for a url that is not listed. */
+function stubFetch(routes) {
+  const calls = [];
+  globalThis.fetch = vi.fn(async url => {
+    calls.push(url);
+    const found = routes[url];
+    if (found === undefined) return { ok: false, status: 404 };
+    if (typeof found === "number") return { ok: false, status: found };
+    return { ok: true, status: 200, json: async () => structuredClone(found) };
+  });
+  return calls;
+}
+
+/** A module offering the themes given, as module.json does. */
+function moduleWith(themes, id = "pack") {
+  game.modules = [{ id, active: true, flags: { [MODULE_ID]: { themes } } }];
+}
+
+function layerIn(style_, id) {
+  return style_.layers.find(layer => layer.id === id);
+}
+
+async function entryFor(key, themes) {
+  moduleWith(themes);
+  return (await listThemes()).find(theme => theme.key === key);
+}
+
+beforeEach(() => clearThemeCache());
+
+describe("applyTheme", () => {
+  it("colours a layer by its source-layer, and the background by its layer id", () => {
+    const themed = applyTheme(style(), { colours: { water: "#123456", background: "#eeeeee" } });
+    expect(layerIn(themed, "water").paint["fill-color"]).toBe("#123456");
+    expect(layerIn(themed, "background").paint["background-color"]).toBe("#eeeeee");
+    // waterway is not water: a key is a whole name, not the start of one
+    expect(layerIn(themed, "waterway").paint["line-color"]).toBe("#a0c8f0");
+  });
+
+  it("gives a symbol layer its text colour, and leaves its halo to the theme's own paint", () => {
+    const themed = applyTheme(style(), { colours: { place: "#101010" } });
+    expect(layerIn(themed, "place_label_city").paint["text-color"]).toBe("#101010");
+    expect(layerIn(themed, "place_label_city").paint["text-halo-color"]).toBe("#ffffff");
+  });
+
+  it("leaves a layer a palette cannot colour as it is", () => {
+    const themed = applyTheme(style(), { colours: { natural_earth: "#ff0000" } });
+    expect(layerIn(themed, "natural_earth").paint).toEqual({ "raster-opacity": 1 });
+  });
+
+  it("lets a theme write a layer's own paint, over the colour it was given", () => {
+    const themed = applyTheme(style(), {
+      colours: { water: "#123456" },
+      layers: { water: { paint: { "fill-color": "#abcdef", "fill-opacity": 0.5 } } }
+    });
+    expect(layerIn(themed, "water").paint).toEqual({ "fill-color": "#abcdef", "fill-opacity": 0.5 });
+  });
+
+  it("takes a layer out of the drawing with hide, keeping the rest of its layout", () => {
+    const themed = applyTheme(style(), { hide: ["place"] });
+    const layout = layerIn(themed, "place_label_city").layout;
+    expect(layout.visibility).toBe("none");
+    expect(layout["text-field"]).toBe("{name}");
+    expect(layout["icon-image"]).toEqual(["step", ["zoom"], "circle-11", 9, ""]);
+  });
+
+  it("does not change the style it is given", () => {
+    const base = style();
+    applyTheme(base, { colours: { water: "#123456" }, hide: ["building"] });
+    expect(layerIn(base, "water").paint["fill-color"]).toBe("#a0c8f0");
+    expect(layerIn(base, "building").layout).toBeUndefined();
+  });
+});
+
+describe("listThemes", () => {
+  it("offers the module's own themes first: OpenFreeMap's styles, with the names on them lightened", async () => {
+    const themes = await listThemes();
+    expect(themes.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord"]);
+    expect(themes[0]).toMatchObject({ label: "Liberty", source: "builtin", base: LIBERTY });
+    expect(themes[0].colours.place).toBe("#4f4f4f");
+  });
+
+  it("reads the themes of an active module, a url inside it from the module", async () => {
+    moduleWith([
+      { key: "parchment", label: "Parchment", base: "liberty", colours: { water: "#a9c4cc" } },
+      { key: "own", url: "styles/own.json" },
+      { key: "away", url: "https://example.org/style.json" }
+    ]);
+    const themes = await listThemes();
+    expect(themes.find(t => t.key === "parchment")).toMatchObject({
+      source: "module",
+      module: "pack",
+      base: "liberty",
+      colours: { water: "#a9c4cc" }
+    });
+    expect(themes.find(t => t.key === "own").url).toBe("/modules/pack/styles/own.json");
+    expect(themes.find(t => t.key === "away").url).toBe("https://example.org/style.json");
+  });
+
+  it("leaves out the themes of a module that is not active", async () => {
+    game.modules = [
+      { id: "pack", active: false, flags: { [MODULE_ID]: { themes: [{ key: "parchment", base: "liberty" }] } } }
+    ];
+    expect((await listThemes()).some(theme => theme.key === "parchment")).toBe(false);
+  });
+
+  it("reads the world's own themes", async () => {
+    game.world = { id: "w1" };
+    stubFetch({
+      [`/worlds/w1/${MODULE_ID}/${WORLD_FILE}`]: {
+        themes: [{ key: "sepia", label: "Sepia", base: "fiord", colours: { landcover: "#e8dcc0" } }]
+      }
+    });
+    const themes = await listThemes();
+    expect(themes.find(theme => theme.key === "sepia")).toMatchObject({ source: "world", label: "Sepia" });
+  });
+
+  it("has none when the world has no themes file", async () => {
+    game.world = { id: "w1" };
+    const calls = stubFetch({});
+    const themes = await listThemes();
+    expect(calls).toContain(`/worlds/w1/${MODULE_ID}/${WORLD_FILE}`);
+    expect(themes.some(theme => theme.source === "world")).toBe(false);
+  });
+
+  it("has none when the world's themes file cannot be read", async () => {
+    game.world = { id: "w1" };
+    stubFetch({ [`/worlds/w1/${MODULE_ID}/${WORLD_FILE}`]: 500 });
+    expect((await listThemes()).length).toBe(5);
+  });
+
+  it("keeps the first theme to claim a key", async () => {
+    moduleWith([{ key: "liberty", url: "https://example.org/other.json" }]);
+    const themes = await listThemes();
+    expect(themes.filter(theme => theme.key === "liberty")).toHaveLength(1);
+    expect(themes.find(theme => theme.key === "liberty").base).toBe(LIBERTY);
+  });
+
+  it("leaves out a theme with no key, or a key that is not a slug", async () => {
+    moduleWith([{ url: "https://example.org/a.json" }, { key: "Not A Slug", url: "https://example.org/b.json" }]);
+    const themes = await listThemes();
+    expect(themes.filter(theme => theme.source === "module")).toEqual([]);
+  });
+
+  it("leaves out a theme that is neither a url nor a base, or whose base is no style of this module", async () => {
+    moduleWith([{ key: "nothing" }, { key: "nowhere", base: "streets" }, { key: "empty", url: "  " }]);
+    expect((await listThemes()).filter(theme => theme.source === "module")).toEqual([]);
+  });
+
+  it("keeps the key custom for the setting from before themes", async () => {
+    moduleWith([{ key: "custom", url: "https://example.org/mine.json" }]);
+    expect((await listThemes()).some(theme => theme.key === "custom")).toBe(false);
+  });
+
+  it("offers the setting from before themes as the entry custom", async () => {
+    await game.settings.set(MODULE_ID, "customStyle", "https://example.org/mine.json");
+    const themes = await listThemes();
+    expect(themes.at(-1)).toMatchObject({ key: "custom", source: "legacy", url: "https://example.org/mine.json" });
+  });
+});
+
+describe("themeFor", () => {
+  it("gives the url of a theme that is a url", async () => {
+    moduleWith([{ key: "away", url: "https://example.org/style.json" }]);
+    expect(await themeFor("away")).toMatchObject({ key: "away", style: "https://example.org/style.json" });
+  });
+
+  it("gives one of the module's own themes: the style read, corrected, and its names lightened", async () => {
+    stubFetch({ [LIBERTY]: style() });
+    const theme = await themeFor("liberty");
+    expect(theme.style.version).toBe(8);
+    // Ours, over the base's own #333333
+    expect(layerIn(theme.style, "place_label_city").paint["text-color"]).toBe("#4f4f4f");
+    // The dot the sprite spells with an underscore, and the pattern it has not got
+    expect(layerIn(theme.style, "place_label_city").layout["icon-image"]).toEqual([
+      "step",
+      ["zoom"],
+      "circle_11",
+      9,
+      ""
+    ]);
+    expect(layerIn(theme.style, "landcover_wood").paint["fill-pattern"]).toBeUndefined();
+    expect(layerIn(theme.style, "landcover_wood").paint["fill-color"]).toBe("rgb(32,32,32)");
+    // A feature without the attribute checked for first, rather than throwing for every one of them
+    expect(layerIn(theme.style, "poi_r1").filter).toEqual(["all", ["has", "rank"], [">=", ["get", "rank"], 1]]);
+  });
+
+  it("lays a theme built on one of ours over it, so the base keeps its look", async () => {
+    moduleWith([{ key: "sepia", base: "liberty", colours: { water: "#a9c4cc" } }]);
+    stubFetch({ [LIBERTY]: style() });
+    const theme = await themeFor("sepia");
+    expect(layerIn(theme.style, "water").paint["fill-color"]).toBe("#a9c4cc");
+    expect(layerIn(theme.style, "place_label_city").paint["text-color"]).toBe("#4f4f4f");
+  });
+
+  it("gives a style made of the base and the palette", async () => {
+    moduleWith([{ key: "parchment", base: "liberty", colours: { water: "#a9c4cc" } }]);
+    stubFetch({ [LIBERTY]: style() });
+    const theme = await themeFor("parchment");
+    expect(theme.style.version).toBe(8);
+    expect(layerIn(theme.style, "water").paint["fill-color"]).toBe("#a9c4cc");
+    expect(layerIn(theme.style, "building").paint["fill-color"]).toBe("#d9d0c9");
+  });
+
+  it("is null for a key no theme claims", async () => {
+    expect(await themeFor("nothing")).toBeNull();
+  });
+
+  it("says whether the theme draws buildings, for a palette and for a style of its own", async () => {
+    moduleWith([
+      { key: "bare", base: "liberty", hide: ["building"] },
+      { key: "away", url: "https://example.org/plain.json" }
+    ]);
+    stubFetch({ [LIBERTY]: style(), "https://example.org/plain.json": style({ layers: [style().layers[0]] }) });
+    expect((await themeFor("liberty")).buildings).toBe(true);
+    expect((await themeFor("bare")).buildings).toBe(false);
+    expect((await themeFor("away")).buildings).toBe(false);
+  });
+
+  it("leaves it to the map whether a style of its own that cannot be read draws buildings", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    moduleWith([{ key: "away", url: "https://example.org/gone.json" }]);
+    stubFetch({});
+    expect(await themeFor("away")).toMatchObject({ style: "https://example.org/gone.json", buildings: true });
+  });
+
+  it("gives the credit a theme adds, a style of its own as much as a palette", async () => {
+    moduleWith([
+      { key: "away", url: "https://example.org/style.json", attribution: "© Some Provider" },
+      { key: "tinted", base: "liberty", attribution: "Palette © Someone" }
+    ]);
+    stubFetch({ [LIBERTY]: style(), "https://example.org/style.json": style() });
+    expect((await themeFor("away")).attribution).toBe("© Some Provider");
+    expect((await themeFor("tinted")).attribution).toBe("Palette © Someone");
+    expect((await themeFor("liberty")).attribution).toBeNull();
+  });
+
+  it("reads no list again when it is given the one just read", async () => {
+    game.world = { id: "w1" };
+    const calls = stubFetch({ [LIBERTY]: style() });
+    const themes = await listThemes();
+    calls.length = 0;
+    await themeFor("liberty", themes);
+    expect(calls).toEqual([LIBERTY]);
+  });
+});
+
+describe("a theme as a file writes it", () => {
+  it("knows a colour MapLibre can read from one it cannot", () => {
+    for (const colour of ["#123", "#a1b2c3", "#a1b2c3cc", "rgb(1, 2, 3)", "rgba(1,2,3,0.5)", "hsl(120deg 50% 50%)"])
+      expect(isColour(colour), colour).toBe(true);
+    for (const colour of ["#12345", "#ggg", "blue-ish", "rgb(1, 2, 3", "", 12, null])
+      expect(isColour(colour)).toBe(false);
+  });
+
+  it("leaves out a colour that is not one, and keeps the rest of the theme", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const entry = await entryFor("sepia", [
+      { key: "sepia", base: "liberty", colours: { water: "#12345", park: "#dfe0c8" } }
+    ]);
+    expect(entry.colours).toEqual({ park: "#dfe0c8" });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('water: "#12345" is not a colour'));
+  });
+
+  it("leaves out a layer whose paint or layout MapLibre could not take, and keeps the others", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const entry = await entryFor("sepia", [
+      {
+        key: "sepia",
+        base: "liberty",
+        layers: {
+          water: { paint: { "fill-opacity": "0.8" } },
+          park: { paint: { "fill-color": "#dfe0c8", "fill-opacity": 0.5 } },
+          building: { layout: { visibility: "hidden" } },
+          road: "red",
+          rail: { filter: ["==", 1, 1] }
+        }
+      }
+    ]);
+    expect(entry.layers).toEqual({ park: { paint: { "fill-color": "#dfe0c8", "fill-opacity": 0.5 } } });
+    const said = warn.mock.calls.map(call => call[0]).join("\n");
+    expect(said).toContain('layer water left out: paint.fill-opacity "0.8"');
+    expect(said).toContain("layer building left out");
+    expect(said).toContain("layer road left out");
+    expect(said).toContain("layer rail left out");
+  });
+
+  it("passes an expression on as it is: only MapLibre can read one", async () => {
+    const opacity = ["interpolate", ["linear"], ["zoom"], 10, 0, 14, 1];
+    const entry = await entryFor("sepia", [
+      { key: "sepia", base: "liberty", layers: { water: { paint: { "fill-opacity": opacity } } } }
+    ]);
+    expect(entry.layers.water.paint["fill-opacity"]).toEqual(opacity);
+  });
+});
+
+describe("isStyleError", () => {
+  it("is MapLibre refusing a style, which names where the fault is", () => {
+    expect(isStyleError(new Error("layers[3].paint.fill-opacity: number expected, string found"))).toBe(true);
+    expect(isStyleError(new Error('sources.openmaptiles: source type "vectr" is not supported'))).toBe(true);
+  });
+
+  it("is not a tile or an image that could not be loaded", () => {
+    expect(isStyleError(new Error("AJAXError: Not Found (404): https://tiles.example.org/1/2/3.pbf"))).toBe(false);
+    expect(isStyleError(new Error("Failed to fetch"))).toBe(false);
+    expect(isStyleError(undefined)).toBe(false);
+  });
+});
+
+describe("validateTheme", () => {
+  it("reads a base style once, for every theme built on it", async () => {
+    moduleWith([
+      { key: "one", base: "liberty", colours: { water: "#111111" } },
+      { key: "two", base: "liberty", colours: { water: "#222222" } }
+    ]);
+    const calls = stubFetch({ [LIBERTY]: style() });
+    const themes = await listThemes();
+    expect(await validateTheme(themes.find(t => t.key === "one"))).toEqual({ ok: true, buildings: true });
+    expect(await validateTheme(themes.find(t => t.key === "two"))).toEqual({ ok: true, buildings: true });
+    expect(calls.filter(url => url === LIBERTY)).toHaveLength(1);
+  });
+
+  it("is no style when the file is not a MapLibre style", async () => {
+    stubFetch({ "https://example.org/old.json": { version: 7, sources: {}, layers: [] } });
+    const entry = await entryFor("old", [{ key: "old", url: "https://example.org/old.json" }]);
+    expect(await validateTheme(entry)).toEqual({ ok: false, reason: "Themes.NotAStyle" });
+  });
+
+  it("does not ask again for a style that could not be read, for a while, then asks again", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const calls = stubFetch({ "https://example.org/gone.json": 500 });
+    const entry = await entryFor("gone", [{ key: "gone", url: "https://example.org/gone.json" }]);
+    await validateTheme(entry);
+    await validateTheme(entry);
+    expect(calls.filter(url => url.endsWith("gone.json"))).toHaveLength(1);
+    now.mockReturnValue(1_000_000 + 6 * 60 * 1000);
+    await validateTheme(entry);
+    expect(calls.filter(url => url.endsWith("gone.json"))).toHaveLength(2);
+  });
+
+  it("gives up on a style that does not answer, rather than holding the window", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const signals = [];
+    globalThis.fetch = vi.fn(async (_url, options) => {
+      signals.push(options?.signal);
+      return { ok: false, status: 500 };
+    });
+    const entry = await entryFor("slow", [{ key: "slow", url: "https://example.org/slow.json" }]);
+    await validateTheme(entry);
+    expect(signals.at(-1)).toBeInstanceOf(AbortSignal);
+  });
+
+  it("cannot be read when the style is not there", async () => {
+    stubFetch({ "https://example.org/gone.json": 500 });
+    const entry = await entryFor("gone", [{ key: "gone", url: "https://example.org/gone.json" }]);
+    expect(await validateTheme(entry)).toEqual({ ok: false, reason: "Themes.Unreachable" });
+  });
+
+  it("says why in one line, naming the style, rather than a stack for an expected thing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    stubFetch({ "https://example.org/gone.json": 404 });
+    const entry = await entryFor("gone", [{ key: "gone", url: "https://example.org/gone.json" }]);
+    await validateTheme(entry);
+    expect(warn).toHaveBeenCalledWith("open-maps-canvas | themes: gone: https://example.org/gone.json: 404");
+    expect(warn.mock.calls[0]).toHaveLength(1);
+  });
+
+  it("knows whether a style draws buildings, which its scenes need for walls", async () => {
+    stubFetch({ "https://example.org/plain.json": style({ layers: [style().layers[0]] }) });
+    const entry = await entryFor("plain", [{ key: "plain", url: "https://example.org/plain.json" }]);
+    expect(await validateTheme(entry)).toEqual({ ok: true, buildings: false });
+  });
+
+  it("has no buildings when the theme hides them", async () => {
+    stubFetch({ [LIBERTY]: style() });
+    const entry = await entryFor("bare", [{ key: "bare", base: "liberty", hide: ["building"] }]);
+    expect(await validateTheme(entry)).toEqual({ ok: true, buildings: false });
+  });
+});

@@ -1,0 +1,25 @@
+{
+  "themes": [
+    {
+      "key": "sepia",
+      "label": "Sepia",
+      "base": "positron",
+      "colours": {
+        "background": "#f4efe3",
+        "water": "#b9c6c4",
+        "landcover": "#e3dcc8",
+        "landuse": "#eae3d2",
+        "park": "#dfe0c8",
+        "building": "#ded3bd",
+        "place": "#5c5346",
+        "transportation_name": "#8a7f6c"
+      },
+      "hide": ["aeroway"]
+    },
+    {
+      "key": "carto-positron",
+      "label": "Carto Positron",
+      "url": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+    }
+  ]
+}

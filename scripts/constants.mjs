@@ -24,15 +24,67 @@ export function iconPath(type) {
 }
 
 /**
- * Map providers. Each returns a MapLibre style URL. Only keyless OpenStreetMap styles are built in;
- * a FantasyMaps provider can be added here later.
+ * The themes the module offers, out of the box. Each is one of OpenFreeMap's styles, drawn from their tiles, with
+ * two changes this module makes for a game map: the faults of that style are corrected when it is read
+ * (style-fixes.mjs), and the names written on the map are set in a lighter colour, since OpenFreeMap's near-black
+ * reads heavy under pins, tokens and walls. `colours` is keyed by source-layer (themes.mjs).
+ *
+ * A theme names only the groups its base style actually has: a key that matches no layer is logged and ignored.
  */
-export const STYLES = {
-  liberty: { label: "OpenFreeMap Liberty", url: "https://tiles.openfreemap.org/styles/liberty" },
-  bright: { label: "OpenFreeMap Bright", url: "https://tiles.openfreemap.org/styles/bright" },
-  positron: { label: "OpenFreeMap Positron", url: "https://tiles.openfreemap.org/styles/positron" },
-  dark: { label: "OpenFreeMap Dark", url: "https://tiles.openfreemap.org/styles/dark" },
-  fiord: { label: "OpenFreeMap Fiord", url: "https://tiles.openfreemap.org/styles/fiord" }
+const OPENFREEMAP = "https://tiles.openfreemap.org/styles";
+
+export const THEMES = {
+  liberty: {
+    label: "Liberty",
+    base: `${OPENFREEMAP}/liberty`,
+    colours: {
+      place: "#4f4f4f",
+      transportation_name: "#7a7a7a",
+      water_name: "#5d759e",
+      poi: "#6f6f6f",
+      aerodrome_label: "#7a7a7a"
+    }
+  },
+  bright: {
+    label: "Bright",
+    base: `${OPENFREEMAP}/bright`,
+    colours: {
+      place: "#4f4f4f",
+      transportation_name: "#7a7a7a",
+      water_name: "#5d759e",
+      poi: "#6f6f6f",
+      aerodrome_label: "#7a7a7a"
+    }
+  },
+  positron: {
+    label: "Positron",
+    base: `${OPENFREEMAP}/positron`,
+    colours: {
+      place: "#575757",
+      transportation_name: "#828282",
+      water_name: "#62789f",
+      aerodrome_label: "#828282"
+    }
+  },
+  dark: {
+    label: "Dark",
+    base: `${OPENFREEMAP}/dark`,
+    colours: {
+      // The dark style writes these in greys that all but vanish on its own background
+      place: "#b9b9b9",
+      transportation_name: "#9c9c9c",
+      water_name: "#93a9c6"
+    }
+  },
+  fiord: {
+    label: "Fiord",
+    base: `${OPENFREEMAP}/fiord`,
+    colours: {
+      place: "#e6ecf4",
+      transportation_name: "#c3cede",
+      water_name: "#9fb3d0"
+    }
+  }
 };
 
 /** Scene sizes, all 16:9. */

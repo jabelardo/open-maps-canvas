@@ -32,7 +32,7 @@
     <div class="omc-bar">
       <label>{{localize "OMC.Style"}}
         <select name="style">
-          {{#each styles}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+          {{#each styles}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}} {{#if this.disabled}}disabled title="{{this.reason}}"{{/if}}>{{this.label}}</option>{{/each}}
         </select>
       </label>
       <label>{{localize "OMC.Size"}}

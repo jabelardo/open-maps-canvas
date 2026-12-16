@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { metresPerPixel, pageBounds } from "../scripts/geo.mjs";
 import { squarePixels } from "../scripts/grid.mjs";
-import { chosenSquare, gridChanges, scaleChanged, squaresFor, visionChanges } from "../scripts/scene-builder.mjs";
+import {
+  chosenSquare,
+  creditLine,
+  gridChanges,
+  scaleChanged,
+  squaresFor,
+  visionChanges
+} from "../scripts/scene-builder.mjs";
 
 const CENTRO = { west: -66.94, south: 10.49, east: -66.87, north: 10.52 };
 
@@ -112,5 +119,29 @@ describe("gridChanges", () => {
     expect(Object.keys(changes)).toEqual(["grid.distance", "grid.units"]);
     expect(changes["grid.distance"]).toBeCloseTo(metresPerPixel(closer, 3840) * 50, 1);
     expect(gridChanges({ ...base, bounds: CENTRO, had: undefined, squares: null })).toEqual({});
+  });
+});
+
+describe("creditLine", () => {
+  it("is the credits of the map's sources, as plain text", () => {
+    expect(creditLine(['<a href="https://openfreemap.org">OpenFreeMap</a> &copy; OpenStreetMap contributors'])).toBe(
+      "OpenFreeMap © OpenStreetMap contributors"
+    );
+  });
+
+  it("credits OpenStreetMap when the sources do not, and the theme adds no credit of its own", () => {
+    expect(creditLine([])).toBe("© OpenStreetMap contributors");
+    expect(creditLine(["OpenMapTiles"])).toBe("OpenMapTiles © OpenStreetMap contributors");
+  });
+
+  it("adds the credit of the theme, which says whose data it is: no OpenStreetMap credit is made up", () => {
+    expect(creditLine(["Some Tiles"], "© Some Provider")).toBe("Some Tiles © Some Provider");
+    expect(creditLine([], "© Some Provider")).toBe("© Some Provider");
+  });
+
+  it("says a credit once", () => {
+    expect(creditLine(["© OpenStreetMap contributors"], "© OpenStreetMap contributors")).toBe(
+      "© OpenStreetMap contributors"
+    );
   });
 });

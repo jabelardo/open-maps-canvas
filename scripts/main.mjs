@@ -5,6 +5,7 @@ import { registerPinLayer, removeOldPinNotes } from "./pin-layer.mjs";
 import * as pinSets from "./pin-sets.mjs";
 import { registerSearchSettings } from "./place-search.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
+import * as themes from "./themes.mjs";
 import { registerTypeFilter } from "./type-filter.mjs";
 
 Hooks.once("init", () => {
@@ -37,6 +38,7 @@ Hooks.once("init", () => {
   game.modules.get(MODULE_ID).api = {
     open: options => MapDialog.open(options),
     pinSets,
+    themes,
     createMapScene,
     regenerateScene
   };

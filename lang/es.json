@@ -134,7 +134,9 @@
       "TooWide": "El mapa mide {now} de ancho. Los muros se hacen en mapas de {max} de ancho o menos: acerca el mapa.",
       "With": "Con muros a lo largo de los edificios, puertas en sus entradas, y tapias y cercas: la escena pasa a tener visión de fichas.",
       "Removed": "Se quitan sus muros de los edificios y se apaga la visión de fichas. Los muros dibujados a mano se quedan.",
-      "NoExtras": "Ningún servidor de OpenStreetMap respondió: la escena tiene los muros de sus edificios, sin puertas, tapias ni cercas. Al dibujarla de nuevo se vuelve a preguntar. ({error})"
+      "NoExtras": "Ningún servidor de OpenStreetMap respondió: la escena tiene los muros de sus edificios, sin puertas, tapias ni cercas. Al dibujarla de nuevo se vuelve a preguntar. ({error})",
+      "NoBuildings": "Muros: sin edificios",
+      "NoBuildingsHint": "Este tema no dibuja edificios, así que la escena no puede tener muros a lo largo de ellos. Un tema que sí los dibuje, como Liberty, da a la escena muros, puertas y cercas."
     },
     "Find": {
       "Placeholder": "Buscar un lugar…",
@@ -147,6 +149,15 @@
       "AddPin": "{name}: haz clic para poner un pin aquí",
       "Copy": "Haz clic para copiar las coordenadas del centro",
       "Copied": "Copiado: {coords}"
+    },
+    "Themes": {
+      "Failed": "No se pudo leer el tema «{key}»; el mapa conserva el estilo que tenía.",
+      "Unknown": "En este mundo no hay ningún tema «{key}».",
+      "Unreachable": "No se ofrece: no se pudo leer su estilo.",
+      "NotAStyle": "No se ofrece: no es un estilo de MapLibre.",
+      "NoMap": "El mapa no tiene un estilo que pueda dibujar, así que no hay de qué hacer una escena: elige otro en Estilo del mapa.",
+      "Refused": "MapLibre no dibuja el tema «{key}»: {error}. Elige otro en Estilo del mapa.",
+      "StyleError": "MapLibre no dibuja el estilo de este mapa: {error}"
     },
     "Update": {
       "Label": "Actualizar la escena",
@@ -169,7 +180,7 @@
       },
       "CustomStyle": {
         "Name": "Estilo de mapa propio",
-        "Hint": "URL de un estilo de MapLibre (style.json), por ejemplo uno de MapTiler con tu clave. Se añade a la lista de estilos."
+        "Hint": "URL de un estilo de MapLibre (style.json), por ejemplo uno de MapTiler con tu clave. Se ofrece como el tema «custom», que se conserva para los mundos que ya lo usaban."
       },
       "PinScreenSize": {
         "Name": "Tamaño máximo de los pines en pantalla",

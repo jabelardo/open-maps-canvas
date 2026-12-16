@@ -18,7 +18,8 @@ describe("init", () => {
     expect(game.settings.get(MODULE_ID, "pinSets")).toEqual({});
     expect(game.settings.get(MODULE_ID, "canvasHiddenTypes")).toEqual([]);
     expect(game.settings.get(MODULE_ID, "windowHiddenTypes")).toEqual([]);
-    expect(Object.keys(module.api)).toEqual(["open", "pinSets", "createMapScene", "regenerateScene"]);
+    expect(Object.keys(module.api)).toEqual(["open", "pinSets", "themes", "createMapScene", "regenerateScene"]);
+    expect(typeof module.api.themes.listThemes).toBe("function");
     const { layerClass, group } = CONFIG.Canvas.layers.openMapsCanvas;
     expect(group).toBe("interface");
     expect(layerClass.prepareSceneControls()).toMatchObject({ name: "openMapsCanvas", layer: "openMapsCanvas" });

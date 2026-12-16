@@ -3,6 +3,30 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Themes**: **Map style** in the map window's bar offers the five themes the module brings, and any a world or a
+  module adds. A world keeps its own in `worlds/<world>/open-maps-canvas/themes.json`; a module in
+  `flags["open-maps-canvas"].themes`, as a dataset module brings pins. A theme is a style of its own, by URL, or a
+  palette over a base style, by group of layer; `layers`, `hide` and `attribution` say what a palette cannot. A
+  theme that cannot be read is listed but not offered, with the reason in its tooltip, and asked for again five
+  minutes later. A colour or a layer's entry that does not fit is logged and left out, and a theme's `attribution`
+  is drawn on the scene image with the map's own credits. `examples/themes.json` is one to copy, and `themes` is on
+  the module's `api`.
+- The walls box says **Walls: no buildings** and cannot be ticked when the theme draws none, since zooming in would
+  not mend that one. The GM's choice is kept, so choosing another theme gives the walls back.
+
+### Changed
+
+- The five styles the module draws with are its own now. Each is one of OpenFreeMap's, with the faults of those
+  styles corrected as they are read — the dots beside city names in Dark and Fiord, the woodland Dark draws with a
+  pattern its sprite has not got, and the filters that threw for every feature that lacked an attribute — and with
+  the names written on the map set in a lighter colour, which reads better under pins, tokens and walls. A scene
+  keeps the style it was drawn with, so it draws again as it was made.
+- The setting **Custom map style** is offered as the theme `custom`, kept for worlds that used it before themes.
+
 ## 0.5.0 - 2026-12-15
 
 ### Added
