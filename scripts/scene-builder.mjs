@@ -438,10 +438,14 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
   view.details = keptDetails(view.details);
   const requested = view.date || null;
   const expected = pageBounds(view.center, view.zoom, BASE_WIDTH, BASE_HEIGHT);
-  const job = view.walls && wallsAllowed(expected, 1.05) && !requested ? extrasFor(expected, flags.osm) : null;
+  const wantsExtras = view.walls && wallsAllowed(expected, 1.05);
+  // A dated map has no modern extras, so they are asked for while the map is drawn only when there is no date. A date
+  // the scene kept is dropped if the new style is modern: the extras are asked for once the map has said so
+  const job = wantsExtras && !requested ? extrasFor(expected, flags.osm) : null;
   const rendered = await renderMapImage({ ...view, date: requested, inheritDate: !explicitDate });
+  const late = !job && wantsExtras && !rendered.dated && rendered.tiles ? extrasFor(expected, flags.osm) : null;
   const { blob, bounds } = rendered;
-  const made = await mapWalls(rendered, job, {
+  const made = await mapWalls(rendered, job ?? late, {
     width: view.width,
     height: view.height,
     doors: flags.doors ?? [],

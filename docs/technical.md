@@ -353,17 +353,22 @@ npm run package -- 0.2.0    # the release files of version 0.2.0, in dist/
 ```
 
 `biome.json` keeps `vendor/` and the dataset files out of the checks, and declares the Foundry globals, so an
-undeclared name is an error. The module vendors MapLibre GL JS 5.24.2 and the `maplibre-gl-dates` plugin; the
-historical styles are re-ported with `node tools/port-ohm-styles.mjs` and checked by tests. The unit tests run in
+undeclared name is an error. The module vendors MapLibre GL JS 5.24.2 and the `maplibre-gl-dates` plugin (as an ES
+module: its last block, which patched `maplibregl.Map.prototype`, became `export`s); the historical styles are
+re-ported with `node tools/port-ohm-styles.mjs` and checked by tests. Before moving to another MapLibre version,
+check two things the walls rely on in its source: the tile a queried feature came from (`_z`, `_x`, `_y` on the
+feature since 5.24, on `_vectorTileFeature` in 4.x and early 5.x; private API), and that `querySourceFeatures`
+evaluates its `filter` with the style's global state (5.24.2 does, 5.6.0 did not), which is how a historical scene's
+walls follow only the buildings standing at its date. The unit tests run in
 Node against a small stand-in for Foundry (`tests/foundry.mjs`). They cover the map projection, pin sets and
 datasets, where a scene's pins go, the module's group in the scene controls, and the pin rules: who sees a pin, what
 its card tells each user and where the card goes, what a click and a double click do for the GM and for a player,
 moving pins, showing or hiding them, and the filter by type; also the grid of a scene drawn again, how building
 outlines become walls, and how OpenStreetMap's entrances, barriers and roofs become doors, walls and gaps, asking
 one server after another; the reading of coordinates and links, the place search, the squares for tokens, and the
-historical support: date validation, OHM style detection, the plugin through the module, and the committed OHM
-styles' invariants. The map window, the image rendering and the drawing of the pins need a browser and are not
-covered.
+historical support: date validation, OHM style detection, the plugin through the module, the committed OHM
+styles' invariants, and the date rules of drawing a map and of making and updating scenes, against a stand-in
+MapLibre map. The map window, the image itself and the drawing of the pins need a browser and are not covered.
 
 The screenshots of the README are in `docs/images/`.
 
