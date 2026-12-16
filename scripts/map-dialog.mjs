@@ -234,7 +234,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     // The theme the window shows is resolved here, so that the map is made without awaiting anything. Its base
     // style is read the first time in a session, and a base that cannot be read leaves the window without a map
     // rather than without a window: the pins, the sets and the rest of it still work.
-    this.#theme = await themeFor(this.view.styleKey, this.#entries).catch(err => {
+    this.#theme = await themeFor(this.view.styleKey, this.#entries, { dated: !!this.view.date }).catch(err => {
       reportError(err);
       return null;
     });
@@ -247,6 +247,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }));
     return {
       styles: themes,
+      styleGroups: this.#styleGroups(themes),
       sizes,
       details,
       panels: this.#panels(),
@@ -288,8 +289,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   #modeThemes(themes, hasDate) {
     const list = themes
-      .filter(theme => !!theme.dated === hasDate)
-      .map(theme => ({ ...theme, selected: false, separator: false }));
+      .filter(theme => (hasDate ? theme.dated || theme.dual : !theme.dated))
+      .map(theme => ({ ...theme, selected: false }));
     if (!list.some(theme => theme.key === this.view.styleKey && !theme.disabled)) {
       const remembered = hasDate ? this.#last.dated : this.#last.modern;
       const shown =
@@ -297,27 +298,44 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       if (shown) {
         // Switching between modern and dated themes is not a missing theme: only warn when one of this mode's is gone
         const previous = themes.find(theme => theme.key === this.view.styleKey);
-        const otherMode = previous && !!previous.dated !== hasDate;
+        const otherMode = previous && (hasDate ? !previous.dated && !previous.dual : previous.dated);
         if (this.view.styleKey && !otherMode)
           console.warn(`${MODULE_ID} | ${this.view.styleKey}: no such theme, or it cannot be drawn: ${shown.key}`);
         this.view.styleKey = shown.key;
       }
     }
     for (const theme of list) theme.selected = theme.key === this.view.styleKey;
-    // A line in the list between the module's own themes and those a module or the world brings
-    const brought = list.find(theme => theme.source !== "builtin");
-    if (brought && brought !== list[0]) brought.separator = true;
     return list;
+  }
+
+  /**
+   * The theme list's headings: the module's modern themes, its OHM-native historical styles, and the themes a
+   * module, the world or the old custom style setting brings. Empty headings are left out.
+   */
+  #styleGroups(themes) {
+    const groups = [
+      { key: "modern", styles: themes.filter(theme => theme.source === "builtin" && !theme.dated) },
+      { key: "historical", styles: themes.filter(theme => theme.source === "builtin" && theme.dated) },
+      { key: "custom", styles: themes.filter(theme => theme.source !== "builtin") }
+    ];
+    return groups
+      .filter(group => group.styles.length)
+      .map(group => ({ ...group, label: loc(`StyleGroups.${group.key[0].toUpperCase()}${group.key.slice(1)}`) }));
   }
 
   /** The style list's options, as the template writes them, for the list to be changed without drawing the window. */
   #themeOptions(themes) {
-    return themes
+    return this.#styleGroups(themes)
       .map(
-        theme =>
-          `${theme.separator ? "<hr>" : ""}<option value="${esc(theme.key)}"${theme.selected ? " selected" : ""}${
-            theme.disabled ? ` disabled title="${esc(theme.reason ?? "")}"` : ""
-          }>${esc(theme.label)}</option>`
+        group =>
+          `<optgroup label="${esc(group.label)}">${group.styles
+            .map(
+              theme =>
+                `<option value="${esc(theme.key)}"${theme.selected ? " selected" : ""}${
+                  theme.disabled ? ` disabled title="${esc(theme.reason ?? "")}"` : ""
+                }>${esc(theme.label)}</option>`
+            )
+            .join("")}</optgroup>`
       )
       .join("");
   }
@@ -381,7 +399,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const asked = ++this.#styleAsked;
     let theme;
     try {
-      theme = await themeFor(key, this.#entries);
+      theme = await themeFor(key, this.#entries, { dated: !!this.view.date });
     } catch (err) {
       if (asked !== this.#styleAsked) return;
       console.warn(`${MODULE_ID} | themes: ${key}: ${err.message}`);

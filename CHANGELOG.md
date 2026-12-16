@@ -13,7 +13,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
   with negative years for BCE (`-500` is 501 BCE); malformed and future dates are rejected. The OHM themes and date
   filter appear only while a date is set; without one the map window and scenes behave as before. Historical scenes
   keep their date and draw walls only from buildings standing at that date, without modern OpenStreetMap doors,
-  fences and garden walls. `date` is on `createMapScene` and `regenerateScene`; `themes.themeFor` reports `dated`.
+  fences and garden walls. `date` is on `createMapScene` and `regenerateScene`; `themes.themeFor` reports `dated`
+  and takes `{ dated: true }` for a theme's historical style.
+- **Theme parity**: the module's six themes — Liberty, Bright, Positron, Dark, Fiord and Neon — are offered on
+  historical maps too, with the same palettes, halos and hides translated onto OHM's Historical style (and
+  background paint carried to OHM's background and land).
+  World themes built on them, such as Crimson and Sepia, keep their look with and without a date. The map style list
+  is grouped under **Modern**, **Historical** and **Custom / Imported** headings.
 - The module's map details understand OHM's source-layer groups, and the OHM sources carry the credits their
   TileJSONs publish (OpenHistoricalMap, Natural Earth and OpenStreetMap contributors).
 

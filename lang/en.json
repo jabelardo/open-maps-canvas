@@ -4,6 +4,11 @@
     "SceneTitle": "Open Maps Canvas: {name}",
     "Style": "Map style",
     "StyleCustom": "Custom style",
+    "StyleGroups": {
+      "Modern": "Modern",
+      "Historical": "Historical",
+      "Custom": "Custom / Imported"
+    },
     "Size": "Scene size",
     "Date": {
       "Label": "Date",

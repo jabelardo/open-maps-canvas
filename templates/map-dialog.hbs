@@ -51,7 +51,7 @@
       <div class="omc-bar-row">
         <label>{{localize "OMC.Style"}}
           <select name="style">
-            {{#each styles}}{{#if this.separator}}<hr>{{/if}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}} {{#if this.disabled}}disabled title="{{this.reason}}"{{/if}}>{{this.label}}</option>{{/each}}
+            {{#each styleGroups}}<optgroup label="{{this.label}}">{{#each this.styles}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}} {{#if this.disabled}}disabled title="{{this.reason}}"{{/if}}>{{this.label}}</option>{{/each}}</optgroup>{{/each}}
           </select>
         </label>
         <label class="omc-date">{{localize "OMC.Date.Label"}}

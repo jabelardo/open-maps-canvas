@@ -4,6 +4,11 @@
     "SceneTitle": "Open Maps Canvas: {name}",
     "Style": "Estilo del mapa",
     "StyleCustom": "Estilo propio",
+    "StyleGroups": {
+      "Modern": "Modernos",
+      "Historical": "Históricos",
+      "Custom": "Personalizados / importados"
+    },
     "Size": "Tamaño de la escena",
     "Date": {
       "Label": "Fecha",

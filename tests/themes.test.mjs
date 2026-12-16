@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_ID, THEMES } from "../scripts/constants.mjs";
+import { OHM_PALETTES, translateColours, translateHide, translateLayers } from "../scripts/ohm-theme.mjs";
 import {
   applyTheme,
   clearThemeCache,
@@ -14,6 +15,8 @@ import {
 
 const LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
 const OHM_HISTORICAL = `/modules/${MODULE_ID}/styles/ohm/historical.json`;
+/** The ported OHM Historical style, as the module serves it: the layers the dual-mode themes are drawn on. */
+const OHM_STYLE = JSON.parse(readFileSync(new URL("../styles/ohm/historical.json", import.meta.url), "utf8"));
 
 /** An OpenHistoricalMap style with the layers the theme tests need: buildings, the hillshade and a place label. */
 function ohmStyle(over = {}) {
@@ -192,6 +195,14 @@ describe("applyTheme", () => {
     expect(layout.visibility).toBe("none");
     expect(layout["text-field"]).toBe("{name}");
     expect(layout["icon-image"]).toEqual(["step", ["zoom"], "circle-11", 9, ""]);
+  });
+
+  it("hides layers named by a pattern of their ids", () => {
+    const themed = applyTheme(style(), { hide: ["water*", "place_label_*"] });
+    expect(layerIn(themed, "water").layout.visibility).toBe("none");
+    expect(layerIn(themed, "waterway").layout.visibility).toBe("none");
+    expect(layerIn(themed, "place_label_city").layout.visibility).toBe("none");
+    expect(layerIn(themed, "building").layout).toBeUndefined();
   });
 
   it("does not change the style it is given", () => {
@@ -457,6 +468,155 @@ describe("themeFor", () => {
   });
 });
 
+describe("the module's themes on historical maps", () => {
+  it("draws all six over OHM's Historical style when a date is set, keeping their key and hillshade hidden", async () => {
+    const calls = stubFetch({ [OHM_HISTORICAL]: OHM_STYLE });
+    for (const key of ["liberty", "bright", "positron", "dark", "fiord", "neon"]) {
+      const theme = await themeFor(key, null, { dated: true });
+      expect(theme, key).toMatchObject({ key, dated: true, buildings: true });
+      expect(theme.style.sources.ohm, key).toBeTruthy();
+      expect(layerIn(theme.style, "ohm_landcover_hillshade").layout, key).toEqual({ visibility: "none" });
+    }
+    // One base style read, not one per theme
+    expect(calls).toEqual([OHM_HISTORICAL]);
+  });
+
+  it("puts each theme's palette on the OHM layers that stand for the modern ones", async () => {
+    stubFetch({ [OHM_HISTORICAL]: OHM_STYLE });
+
+    const liberty = (await themeFor("liberty", null, { dated: true })).style;
+    expect(layerIn(liberty, "background").paint["background-color"]).toBe("#f8f4f0");
+    expect(layerIn(liberty, "land").paint["fill-color"]).toBe("#f8f4f0");
+    expect(layerIn(liberty, "water_areas").paint["fill-color"]).toBe("#9ebdff");
+    expect(layerIn(liberty, "water_lines_river").paint["line-color"]).toBe("#a0c8f0");
+    expect(layerIn(liberty, "landuse_areas_earth").paint["fill-color"]).toBe("#ece4d8");
+    expect(layerIn(liberty, "landuse_areas_z12_park_outlines").paint["line-color"]).toBe("#d8e8c8");
+    expect(layerIn(liberty, "landuse_areas_landcover_short").paint["fill-color"]).toBe("#dce9cb");
+    expect(layerIn(liberty, "buildings_flat").paint["fill-color"]).toBe("#dedad5");
+    expect(layerIn(liberty, "aero_aerodrome_area").paint["fill-color"]).toBe("#e5e4e0");
+    expect(layerIn(liberty, "state_lines_admin_4").paint["line-color"]).toBe("#9a9a9a");
+    expect(layerIn(liberty, "roads_primary").paint["line-color"]).toBe("#ffeeaa");
+    expect(layerIn(liberty, "roads_primary-case").paint["line-color"]).toBe("#e9ac77");
+    expect(layerIn(liberty, "roads_rail").paint["line-color"]).toBe("#bbbbbb");
+    expect(layerIn(liberty, "city_labels_z11").paint["text-color"]).toBe("#4f4f4f");
+    expect(layerIn(liberty, "road_labels_z14").paint["text-color"]).toBe("#7a7a7a");
+    expect(layerIn(liberty, "water_areas_labels_z12").paint["text-color"]).toBe("#5d759e");
+    expect(layerIn(liberty, "water_lines_labels").paint["text-color"]).toBe("#74aee9");
+    expect(layerIn(liberty, "points_of_interest_shop").paint["text-color"]).toBe("#6f6f6f");
+    expect(layerIn(liberty, "transport_points_labels_airports").paint["text-color"]).toBe("#7a7a7a");
+
+    const bright = (await themeFor("bright", null, { dated: true })).style;
+    expect(layerIn(bright, "background").paint["background-color"]).toBe("#f8f4f0");
+    expect(layerIn(bright, "water_areas").paint["fill-color"]).toBe("#aecfe2");
+    expect(layerIn(bright, "buildings_flat").paint["fill-color"]).toBe("#f2eae2");
+    expect(layerIn(bright, "roads_footway").paint["line-color"]).toBe("#ccbbaa");
+
+    const dark = (await themeFor("dark", null, { dated: true })).style;
+    expect(layerIn(dark, "background").paint["background-color"]).toBe("#2a2b2f");
+    expect(layerIn(dark, "land").paint["fill-color"]).toBe("#2a2b2f");
+    expect(layerIn(dark, "water_areas").paint["fill-color"]).toBe("#1b1e26");
+    expect(layerIn(dark, "water_lines_river").paint["line-color"]).toBe("#1b1e26");
+    expect(layerIn(dark, "landuse_areas_earth").paint["fill-color"]).toBe("#2e2f34");
+    expect(layerIn(dark, "landuse_areas_z12_park_outlines").paint["line-color"]).toBe("#2f3a30");
+    expect(layerIn(dark, "landuse_areas_landcover_short").paint["fill-color"]).toBe("#2d362e");
+    expect(layerIn(dark, "buildings_flat").paint["fill-color"]).toBe("#3b3c42");
+    expect(layerIn(dark, "aero_aerodrome_area").paint["fill-color"]).toBe("#36373d");
+    expect(layerIn(dark, "state_lines_admin_4").paint["line-color"]).toBe("#5a5b63");
+    expect(layerIn(dark, "roads_primary").paint["line-color"]).toBe("#55565d");
+    expect(layerIn(dark, "roads_primary-case").paint["line-color"]).toBe("#3a3b40");
+    expect(layerIn(dark, "roads_rail").paint["line-color"]).toBe("#4f5056");
+    expect(layerIn(dark, "city_labels_z11").paint["text-color"]).toBe("#f2f2f2");
+    expect(layerIn(dark, "road_labels_z14").paint["text-color"]).toBe("#e6e6e6");
+    expect(layerIn(dark, "water_areas_labels_z12").paint["text-color"]).toBe("#cddcf0");
+    expect(layerIn(dark, "points_of_interest_shop").paint["text-color"]).toBe("#d8d8d8");
+    expect(layerIn(dark, "city_labels_z11").paint["text-halo-color"]).toBe("rgba(0,0,0,0.7)");
+
+    const positron = (await themeFor("positron", null, { dated: true })).style;
+    expect(layerIn(positron, "background").paint["background-color"]).toBe("#f2f3f0");
+    expect(layerIn(positron, "water_areas").paint["fill-color"]).toBe("#c2c8ca");
+    expect(layerIn(positron, "buildings_flat").paint["fill-color"]).toBe("#dcdcd7");
+
+    const fiord = (await themeFor("fiord", null, { dated: true })).style;
+    expect(layerIn(fiord, "background").paint["background-color"]).toBe("#45516e");
+    expect(layerIn(fiord, "water_areas").paint["fill-color"]).toBe("#38435c");
+    expect(layerIn(fiord, "buildings_flat").paint["fill-color"]).toBe("#3a4660");
+    expect(layerIn(fiord, "city_labels_z11").paint["text-halo-color"]).toBe("hsla(228,60%,21%,0.7)");
+
+    const neon = (await themeFor("neon", null, { dated: true })).style;
+    expect(layerIn(neon, "background").paint["background-color"]).toBe("#050308");
+    expect(layerIn(neon, "water_areas").paint["fill-color"]).toBe("#24105c");
+    expect(layerIn(neon, "water_lines_river").paint["line-color"]).toBe("#6a2bd9");
+    expect(layerIn(neon, "buildings_flat").paint["fill-color"]).toBe("#1e1030");
+    expect(layerIn(neon, "roads_motorway").paint["line-color"]).toBe("#ff2bd6");
+    expect(layerIn(neon, "roads_primary").paint["line-color"]).toBe("#ff3aa8");
+    expect(layerIn(neon, "roads_primary-case").paint["line-color"]).toBe("rgba(255, 40, 200, 0.45)");
+    expect(layerIn(neon, "pedestrian_area").paint["fill-color"]).toBe("#1c0f2e");
+    expect(layerIn(neon, "roads_rail").paint["line-color"]).toBe("#8a3cff");
+    expect(layerIn(neon, "city_labels_z11").paint["text-color"]).toBe("#ff6ee0");
+  });
+
+  it("layers a world theme's own palette, halo, layer paint and hide over its base's historical look", async () => {
+    const background = ["interpolate", ["linear"], ["zoom"], 10, "#3a0b0b", 12, "#170f0f"];
+    moduleWith([
+      {
+        key: "crimson",
+        base: "dark",
+        colours: { water: "#8a1c1c", waterway: "#8a1c1c", "*_casing": "#4a2222", label_city: "#ff5a4e" },
+        halo: "rgba(23, 15, 15, 0.8)",
+        layers: { background: { paint: { "background-color": background } } },
+        hide: ["boundary", "road_one_way_arrow", "road_one_way_arrow_opposite"]
+      }
+    ]);
+    stubFetch({ [OHM_HISTORICAL]: OHM_STYLE });
+    const entry = (await listThemes()).find(theme => theme.key === "crimson");
+    expect(entry).toMatchObject({ base: "dark", dual: true });
+    const theme = await themeFor("crimson", null, { dated: true });
+    expect(theme).toMatchObject({ key: "crimson", dated: true, buildings: true });
+    // Its base's historical colours remain where the theme does not override them
+    expect(layerIn(theme.style, "buildings_flat").paint["fill-color"]).toBe(THEMES.dark.colours.building);
+    expect(layerIn(theme.style, "roads_rail").paint["line-color"]).toBe(THEMES.dark.colours["*_rail*"]);
+    // Its own colours, halo, background paint (also on the land fill) and hides are translated
+    expect(layerIn(theme.style, "water_areas").paint["fill-color"]).toBe("#8a1c1c");
+    expect(layerIn(theme.style, "water_lines_river").paint["line-color"]).toBe("#8a1c1c");
+    expect(layerIn(theme.style, "roads_primary-case").paint["line-color"]).toBe("#4a2222");
+    expect(layerIn(theme.style, "city_labels_z11").paint["text-color"]).toBe("#ff5a4e");
+    expect(layerIn(theme.style, "city_labels_z11").paint["text-halo-color"]).toBe("rgba(23, 15, 15, 0.8)");
+    expect(layerIn(theme.style, "background").paint["background-color"]).toEqual(background);
+    expect(layerIn(theme.style, "land").paint["fill-color"]).toEqual(background);
+    expect(layerIn(theme.style, "state_lines_admin_4").layout.visibility).toBe("none");
+    expect(layerIn(theme.style, "ohm_landcover_hillshade").layout.visibility).toBe("none");
+  });
+
+  it("leaves its base's own colours alone where a world theme colours only one group", async () => {
+    moduleWith([{ key: "dusk", base: "dark", colours: { landuse: "#111111" } }]);
+    stubFetch({ [OHM_HISTORICAL]: OHM_STYLE });
+    const style = (await themeFor("dusk", null, { dated: true })).style;
+    // Parks and woodland are still the base's, as they are on the modern style
+    expect(layerIn(style, "landuse_areas_z12_park_outlines").paint["line-color"]).toBe(
+      OHM_PALETTES.dark.landuse_areas_z12_park_outlines
+    );
+    expect(layerIn(style, "landuse_areas_landcover_short").paint["fill-color"]).toBe(
+      OHM_PALETTES.dark.landuse_areas_landcover_short
+    );
+    expect(layerIn(style, "landuse_areas_earth").paint["fill-color"]).toBe("#111111");
+  });
+
+  it("translates palettes, hides and layer overrides to OHM selectors", () => {
+    expect(translateColours({ water: "#111111", landuse_pitch: "#222222", "*_rail*": "#333333" })).toEqual({
+      water_areas: "#111111",
+      "roads_rail*": "#333333",
+      "roads_subway*": "#333333"
+    });
+    expect(translateHide(["aeroway", "road_one_way_arrow"])).toEqual(["ohm_landcover_hillshade", "aero*", "airports"]);
+    expect(translateLayers({ natural_earth: { paint: { "raster-opacity": 0.5 } } })).toEqual({});
+    expect(translateLayers({ background: { paint: { "background-opacity": 0.5 } } })).toEqual({
+      background: { paint: { "background-opacity": 0.5 } },
+      land: { paint: { "fill-opacity": 0.5 } }
+    });
+    expect(Object.keys(OHM_PALETTES)).toEqual(["liberty", "bright", "positron", "dark", "fiord", "neon"]);
+  });
+});
+
 describe("examples/themes.json", () => {
   const example = JSON.parse(readFileSync(new URL("../examples/themes.json", import.meta.url), "utf8"));
 
@@ -477,6 +637,46 @@ describe("examples/themes.json", () => {
     const readme = readFileSync(new URL("../docs/technical.md", import.meta.url), "utf8");
     const block = readme.match(/```json\n(\{\n {2}"key": "crimson"[\s\S]*?\n\})\n```/);
     expect(JSON.parse(block[1])).toEqual(example.themes.find(theme => theme.key === "crimson"));
+  });
+
+  it("draws the same Crimson on OHM's historical layers when a date is set", async () => {
+    game.world = { id: "w1" };
+    stubFetch({
+      [`/worlds/w1/${MODULE_ID}/${WORLD_FILE}`]: example,
+      [LIBERTY]: style(),
+      [OHM_HISTORICAL]: OHM_STYLE
+    });
+    const themes = await listThemes();
+    const crimson = example.themes.find(theme => theme.key === "crimson");
+    const modern = await themeFor("crimson", themes);
+    expect(modern).toMatchObject({ dated: false });
+    expect(layerIn(modern.style, "water").paint["fill-color"]).toBe("#8a1c1c");
+    const dated = await themeFor("crimson", themes, { dated: true });
+    expect(dated).toMatchObject({ dated: true, buildings: true });
+    expect(layerIn(dated.style, "water_areas").paint["fill-color"]).toBe("#8a1c1c");
+    expect(layerIn(dated.style, "water_lines_river").paint["line-color"]).toBe("#8a1c1c");
+    expect(layerIn(dated.style, "landuse_areas_earth").paint["fill-color"]).toBe("#170f0f");
+    expect(layerIn(dated.style, "landuse_areas_z12_park_outlines").paint["line-color"]).toBe("#4a1212");
+    expect(layerIn(dated.style, "landuse_areas_landcover_short").paint["fill-color"]).toBe("#3a0b0b");
+    expect(layerIn(dated.style, "buildings_flat").paint["fill-color"]).toBe("#2a1d1d");
+    expect(layerIn(dated.style, "aero_aerodrome_area").paint["fill-color"]).toBe("#3a1c1c");
+    expect(layerIn(dated.style, "roads_primary").paint["line-color"]).toBe("#6a3030");
+    expect(layerIn(dated.style, "roads_primary-case").paint["line-color"]).toBe("#4a2222");
+    expect(layerIn(dated.style, "roads_rail").paint["line-color"]).toBe("#5a2a2a");
+    expect(layerIn(dated.style, "city_labels_z11").paint["text-color"]).toBe("#ff5a4e");
+    expect(layerIn(dated.style, "road_labels_z14").paint["text-color"]).toBe("#ecd6d6");
+    expect(layerIn(dated.style, "points_of_interest_shop").paint["text-color"]).toBe("#e0c4c4");
+    expect(layerIn(dated.style, "water_areas_labels_z12").paint["text-color"]).toBe("#ffc8c0");
+    expect(layerIn(dated.style, "water_lines_labels").paint["text-color"]).toBe("#ffc8c0");
+    expect(layerIn(dated.style, "city_labels_z11").paint["text-halo-color"]).toBe("rgba(23, 15, 15, 0.8)");
+    expect(layerIn(dated.style, "state_lines_admin_4").layout.visibility).toBe("none");
+    expect(layerIn(dated.style, "ohm_landcover_hillshade").layout.visibility).toBe("none");
+    expect(layerIn(dated.style, "background").paint["background-color"]).toEqual(
+      crimson.layers.background.paint["background-color"]
+    );
+    expect(layerIn(dated.style, "land").paint["fill-color"]).toEqual(
+      crimson.layers.background.paint["background-color"]
+    );
   });
 });
 

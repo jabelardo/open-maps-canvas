@@ -90,8 +90,8 @@ the scene** draws it again in another.
 ### Historical maps
 
 **Date** in the window's bar is optional. Left empty, the map is modern and the themes are the six above. Given a
-date in the past, the map is drawn from [OpenHistoricalMap](https://www.openhistoricalmap.org/) data at that date, in
-four historical themes:
+date in the past, the map is drawn from [OpenHistoricalMap](https://www.openhistoricalmap.org/) data at that date.
+The six themes above keep their colours and their look on the historical map, and four more styles are offered:
 
 - **Historical**, **Railway**, **Japanese Scroll** and **Woodblock** — OpenHistoricalMap's own styles, ported into
   the module with their faults fixed. Only the legends and features that existed at the chosen date are drawn.
@@ -105,9 +105,12 @@ features with no recorded dates are drawn at every date. Walls on a historical s
 the chosen date; modern OpenStreetMap doors, garden walls and fences are not added to historical scenes. The modern
 hillshade layer in OpenHistoricalMap's Historical and Railway styles is hidden by default.
 
-A world or a module can bring themes of its own, which the list shows below a line. One that cannot be read is
-listed but greyed out, with the reason in its tooltip. To make your own, see [Themes](docs/technical.md#themes) in the
-technical reference: it walks through a whole theme, Crimson, which `examples/themes.json` has with two more to copy.
+The **Map style** list is grouped under headings: **Modern** for the module's six themes, **Historical** for
+OpenHistoricalMap's four styles (shown when a date is set), and **Custom / Imported** for themes a world or a module
+brings. One that cannot be read is listed but greyed out, with the reason in its tooltip. To make your own, see
+[Themes](docs/technical.md#themes) in the technical reference: it walks through a whole theme, Crimson, which
+`examples/themes.json` has with two more to copy. Crimson works in both modern and historical maps, with the same
+colours.
 
 ## Map details
 
