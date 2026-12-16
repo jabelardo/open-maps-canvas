@@ -50,6 +50,58 @@ export function fixOhmStyle(style, key) {
   return style;
 }
 
+/** The names in a sprite that end with a suffix, with the suffix taken off: the values that make an icon name. */
+function suffixBases(spriteKeys, suffix) {
+  return [...new Set([...spriteKeys].filter(key => key.endsWith(suffix)).map(key => key.slice(0, -suffix.length)))];
+}
+
+/**
+ * An icon-image expression that draws an icon only when the property and suffix name an image the sprite has, and
+ * draws nothing (the empty string) otherwise. OHM's upstream expressions build names from feature properties, so
+ * a missing or unknown value asks for images such as `-18`, `square-18` or `crossing-18` that the sprite has not.
+ */
+function safeIconExpression(property, suffix, bases) {
+  const value = ["coalesce", ["to-string", ["get", property]], ""];
+  return ["case", ["in", value, ["literal", bases]], ["concat", value, suffix], ""];
+}
+
+/**
+ * Guard the icon-image properties built from feature properties: legacy `{property}-18` strings and
+ * `["concat", ["get", property], "-18"]` expressions become expressions that fall back to no icon unless the
+ * resulting name exists in the style's sprite.
+ * @param {object} style
+ * @param {Set<string>} spriteKeys  the images the style's sprite has
+ */
+export function guardDynamicIcons(style, spriteKeys) {
+  for (const layer of style.layers ?? []) {
+    const image = layer.layout?.["icon-image"];
+    if (typeof image === "string") {
+      const match = /^\{([a-zA-Z0-9_]+)\}(.*)$/.exec(image);
+      if (match) layer.layout["icon-image"] = safeIconExpression(match[1], match[2], suffixBases(spriteKeys, match[2]));
+      continue;
+    }
+    if (
+      Array.isArray(image) &&
+      image[0] === "concat" &&
+      Array.isArray(image[1]) &&
+      image[1][0] === "get" &&
+      typeof image[1][1] === "string" &&
+      image.slice(2).every(part => typeof part === "string")
+    ) {
+      const suffix = image.slice(2).join("");
+      layer.layout["icon-image"] = safeIconExpression(image[1][1], suffix, suffixBases(spriteKeys, suffix));
+    }
+  }
+  return style;
+}
+
+/** The image names a style's sprite publishes. */
+async function fetchSpriteKeys(style, fetchJsonWith) {
+  const sprite = Array.isArray(style.sprite) ? style.sprite[0]?.url : style.sprite;
+  if (typeof sprite !== "string") return new Set();
+  return new Set(Object.keys(await fetchJsonWith(`${sprite}.json`)));
+}
+
 /** Give each vector source the credit its TileJSON publishes. */
 export function setSourceCredits(style, credits) {
   for (const id of CREDITED_SOURCES) {
@@ -77,6 +129,9 @@ hand.
   Woodblock house icons, which are not in Japanese Scroll's sprite.
 - Every layer filter whose numeric comparison read an attribute without checking it has it is guarded with
   \`has\`, as for OpenFreeMap's styles in \`scripts/style-fixes.mjs\`.
+- Icon names built from feature properties (\`{type}-18\`, \`["concat", ["get", "type"], "-18"]\`) are guarded
+  against the style's sprite: an absent property or a value with no matching image draws no icon instead of
+  requesting one the sprite has not got.
 - Historical and Railway: the stale \`statecapital_labels_z10\` layer, drawn from \`populated_places\` which OHM's
   current TileJSON no longer lists, is removed.
 - Vector sources carry the credit their TileJSON publishes:
@@ -107,6 +162,7 @@ export async function portOhmStyles({ outDir = new URL("../styles/ohm/", import.
   for (const { key, upstream } of STYLES) {
     const style = await fetchJsonWith(`${UPSTREAM_BASE}/${upstream}/${upstream}.json`);
     fixOhmStyle(style, key);
+    guardDynamicIcons(style, await fetchSpriteKeys(style, fetchJsonWith));
     setSourceCredits(style, credits);
     await writeFile(join(dir, `${key}.json`), `${JSON.stringify(style, null, 2)}\n`);
     written.push(`${key}.json`);

@@ -295,7 +295,10 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       const shown =
         list.find(theme => theme.key === remembered && !theme.disabled) ?? list.find(theme => !theme.disabled);
       if (shown) {
-        if (this.view.styleKey)
+        // Switching between modern and dated themes is not a missing theme: only warn when one of this mode's is gone
+        const previous = themes.find(theme => theme.key === this.view.styleKey);
+        const otherMode = previous && !!previous.dated !== hasDate;
+        if (this.view.styleKey && !otherMode)
           console.warn(`${MODULE_ID} | ${this.view.styleKey}: no such theme, or it cannot be drawn: ${shown.key}`);
         this.view.styleKey = shown.key;
       }
@@ -353,19 +356,20 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     input.value = value;
     if (value === this.view.date) return;
-    const hadDate = !!this.view.date;
+    const previous = this.view.date;
     this.view.date = value;
     if (this.#theme?.dated) {
       if (!this.#map) return;
       try {
         applyDateToMap(this.#map, value);
       } catch (err) {
+        this.view.date = previous ?? null;
         reportError(err);
-        input.value = this.view.date ?? "";
+        input.value = previous ?? "";
       }
       return;
     }
-    if (!hadDate) await this.#switchMode(true);
+    await this.#switchMode(true);
   }
 
   /**

@@ -9,7 +9,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - **Historical maps**: an optional **Date** field in the map window draws OpenHistoricalMap data at that date in four
   ported themes — **Historical**, **Railway**, **Japanese Scroll** and **Woodblock** — adapted from OHM's CC0 map
-  styles with their sprite, filter, stale-layer and credit faults fixed. A date is a year, year-month or full date,
+  styles with their sprite, filter, dynamic-icon, stale-layer and credit faults fixed. A date is a year, year-month or full date,
   with negative years for BCE (`-500` is 501 BCE); malformed and future dates are rejected. The OHM themes and date
   filter appear only while a date is set; without one the map window and scenes behave as before. Historical scenes
   keep their date and draw walls only from buildings standing at that date, without modern OpenStreetMap doors,

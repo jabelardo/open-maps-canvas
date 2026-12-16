@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { detailLayers, drawnDetails } from "../scripts/map-details.mjs";
 import { guardFilter } from "../scripts/style-fixes.mjs";
 
 const KEYS = ["historical", "railway", "japanese-scroll", "woodblock"];
@@ -60,6 +61,28 @@ describe("the ported OHM styles", () => {
     }
   });
 
+  it("guard dynamic icon names against the sprite and fall back to no icon", () => {
+    for (const key of KEYS) {
+      for (const layer of readStyle(key).layers) {
+        const image = layer.layout?.["icon-image"];
+        if (typeof image === "string") expect(image, `${key} ${layer.id}`).not.toMatch(/^\{/);
+        if (Array.isArray(image)) {
+          expect(image[0], `${key} ${layer.id}`).not.toBe("concat");
+          if (image[0] === "case") {
+            expect(image.at(-1), `${key} ${layer.id}`).toBe("");
+            expect(JSON.stringify(image), `${key} ${layer.id}`).toContain('"literal"');
+          } else {
+            expect(image[0], `${key} ${layer.id}`).toBe("match");
+          }
+        }
+      }
+    }
+    const shop = readStyle("historical").layers.find(layer => layer.id === "points_of_interest_shop");
+    expect(shop.layout["icon-image"][0]).toBe("case");
+    const stations = readStyle("railway").layers.find(layer => layer.id === "transport_points_centroids");
+    expect(stations.layout["icon-image"][0]).toBe("case");
+  });
+
   it("fix the power tower icon to the one the sprites have", () => {
     for (const key of ["historical", "railway"]) {
       const layer = readStyle(key).layers.find(l => l.id === "points_powertower");
@@ -89,6 +112,11 @@ describe("the ported OHM styles", () => {
       ).toBe(true);
       expect(style.sources.ohm_landcover_hillshade, key).toBeTruthy();
     }
+  });
+
+  it("offer the OHM detail groups on Historical, and none the style does not draw", () => {
+    const drawn = drawnDetails(detailLayers(readStyle("historical")));
+    expect([...drawn].sort()).toEqual(["boundaries", "places", "poi", "streets", "water"]);
   });
 
   it("record the upstream version, licence and changes", () => {

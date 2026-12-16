@@ -207,6 +207,33 @@ describe("the window's list of themes", () => {
     expect(context.date).toBe("");
     expect(context.styles.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord", "neon"]);
   });
+
+  it("restores a historical scene's date and its dated theme list", async () => {
+    stubFetch({ [OHM_HISTORICAL]: ohmBasemap() });
+    const made = {
+      id: "history",
+      name: "history",
+      width: 3840,
+      height: 2160,
+      flags: {
+        [MODULE_ID]: {
+          setId: null,
+          bounds: { west: 0, south: 0, east: 1, north: 1 },
+          view: { styleKey: "historical", center: [-66.9, 10.5], zoom: 16, date: "1492" }
+        }
+      }
+    };
+    game.scenes = Object.assign([made], { get: id => (id === "history" ? made : null) });
+    MapDialog.prototype.render ??= vi.fn();
+    const context = await MapDialog.open({ scene: made })._prepareContext();
+    expect(context.date).toBe("1492");
+    expect(context.styles.map(theme => theme.key)).toEqual(["historical", "railway", "japanese-scroll", "woodblock"]);
+    expect(context.styles.find(theme => theme.key === "historical")).toMatchObject({
+      selected: true,
+      disabled: false,
+      dated: true
+    });
+  });
 });
 
 describe("the window's map details", () => {

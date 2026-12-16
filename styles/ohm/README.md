@@ -16,6 +16,9 @@ hand.
   Woodblock house icons, which are not in Japanese Scroll's sprite.
 - Every layer filter whose numeric comparison read an attribute without checking it has it is guarded with
   `has`, as for OpenFreeMap's styles in `scripts/style-fixes.mjs`.
+- Icon names built from feature properties (`{type}-18`, `["concat", ["get", "type"], "-18"]`) are guarded
+  against the style's sprite: an absent property or a value with no matching image draws no icon instead of
+  requesting one the sprite has not got.
 - Historical and Railway: the stale `statecapital_labels_z10` layer, drawn from `populated_places` which OHM's
   current TileJSON no longer lists, is removed.
 - Vector sources carry the credit their TileJSON publishes:
