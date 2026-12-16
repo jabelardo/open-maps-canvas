@@ -121,6 +121,7 @@
       "Bad": "«{value}» is not a square the module understands, such as 1.5 m or 5 ft: the scene has no grid.",
       "TooFar": "Squares would be {px} px on the scene; tokens need {min} px or more. Zoom in, or choose a larger scene.",
       "TooClose": "Squares would be {px} px on the scene; tokens need {max} px or less. Zoom out, or choose a smaller scene.",
+      "FitClick": "Click to draw the map at the nearest scale where they fit.",
       "Fit": {
         "Title": "Squares for tokens",
         "Content": "Squares of {square} would be {px} px on this scene, and tokens need squares of {min} to {max} px. Draw the map at the scale of {fit} px squares? The scene will cover {after} across instead of {now}."
@@ -137,6 +138,24 @@
       "NoExtras": "No OpenStreetMap server answered: the scene has the walls of its buildings, without doors, garden walls or fences. Drawing it again asks again. ({error})",
       "NoBuildings": "Walls: no buildings",
       "NoBuildingsHint": "This theme draws no buildings, so the scene can have no walls along them. A theme that draws buildings, such as Liberty, gives the scene walls, doors and fences."
+    },
+    "Panel": {
+      "Pins": "Pins",
+      "Details": "Map details"
+    },
+    "Details": {
+      "poi": "Shops, schools and stops",
+      "places": "Names of places",
+      "streets": "Street names",
+      "shields": "Road numbers",
+      "water": "Names of rivers and lakes",
+      "oneway": "One-way arrows",
+      "boundaries": "Boundaries",
+      "buildings3d": "Buildings in 3D",
+      "Hint": "What the map draws, and the scene's picture with it. The scene keeps the choice, and is drawn again with it.",
+      "None": "This theme does not draw it.",
+      "Flat": "Drawn flat while the scene gets walls: walls follow the outline of a building on the ground, and a building in 3D has its roof drawn away from it.",
+      "Without": "Without: {details}."
     },
     "Find": {
       "Placeholder": "Find a place…",

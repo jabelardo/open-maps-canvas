@@ -31,6 +31,8 @@ Hooks.once("init", () => {
   registerExtrasSettings();
   registerSearchSettings();
   game.settings.register(MODULE_ID, "lastView", { scope: "client", config: false, type: Object, default: {} });
+  // Which of the map window's panels are open: the pins, and the map's details
+  game.settings.register(MODULE_ID, "windowPanels", { scope: "client", config: false, type: Object, default: {} });
 
   registerTypeFilter();
   registerPinLayer();

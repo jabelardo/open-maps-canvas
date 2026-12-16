@@ -7,25 +7,49 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Themes**: **Map style** in the map window's bar offers the five themes the module brings, and any a world or a
-  module adds. A world keeps its own in `worlds/<world>/open-maps-canvas/themes.json`; a module in
+- **Themes**: **Map style** in the map window's bar offers the six themes the module brings, and below a line, any
+  a world or a module adds. A world keeps its own in `worlds/<world>/open-maps-canvas/themes.json`; a module in
   `flags["open-maps-canvas"].themes`, as a dataset module brings pins. A theme is a style of its own, by URL, or a
-  palette over a base style, by group of layer; `layers`, `hide` and `attribution` say what a palette cannot. A
-  theme that cannot be read is listed but not offered, with the reason in its tooltip, and asked for again five
-  minutes later. A colour or a layer's entry that does not fit is logged and left out, and a theme's `attribution`
-  is drawn on the scene image with the map's own credits. `examples/themes.json` is one to copy, and `themes` is on
-  the module's `api`.
+  palette over a base style, by group of layers, by layer id, or by a pattern of ids such as `*_casing`; `halo`,
+  `layers`, `hide` and `attribution` say what a palette cannot. A theme that cannot be read is listed but not
+  offered, with the reason in its tooltip, and asked for again five minutes later. A colour or a layer's entry
+  that does not fit is logged and left out, and a theme's `attribution` is drawn on the scene image with the map's
+  own credits. `examples/themes.json` has three to copy: a palette, a style by URL, and Crimson, a whole theme on
+  Dark that the technical reference walks through. `themes` is on the module's `api`.
 - The walls box says **Walls: no buildings** and cannot be ticked when the theme draws none, since zooming in would
   not mend that one. The GM's choice is kept, so choosing another theme gives the walls back.
+- **Map details**: a panel of the map window to leave out of a scene's picture what the map draws over its ground,
+  roads and buildings: shops, schools and stops, names of places, street names, road numbers, names of rivers and
+  lakes, one-way arrows, boundaries, and buildings in 3D. The scene keeps the choice, and **Update the scene** draws
+  it again with it; a new map starts with the last one. A detail the theme does not draw is greyed out. Buildings
+  are drawn flat while the scene gets walls, so that they lie on them. `details` on `createMapScene` and
+  `regenerateScene`.
+- **Neon**, a theme of the module's own: roads of pink and purple light on a black ground, the larger the road the
+  hotter its pink, by water of deep indigo, on Liberty's layers.
 
 ### Changed
 
-- The five styles the module draws with are its own now. Each is one of OpenFreeMap's, with the faults of those
-  styles corrected as they are read — the dots beside city names in Dark and Fiord, the woodland Dark draws with a
-  pattern its sprite has not got, and the filters that threw for every feature that lacked an attribute — and with
-  the names written on the map set in a lighter colour, which reads better under pins, tokens and walls. A scene
-  keeps the style it was drawn with, so it draws again as it was made.
+- The styles the module draws with are its own now. Liberty and Bright are OpenFreeMap's; Positron, Dark and
+  Fiord are the colours of OpenFreeMap's styles of those names, laid on Liberty's layers, so they draw all that
+  Liberty draws and those styles leave out: the names of shops, schools and parks with their icons, the numbers of
+  roads, and the grounds of schools and hospitals. OpenFreeMap's styles are corrected as they are read — the dots
+  beside city names in Dark and Fiord, the woodland Dark draws with a pattern its sprite has not got, and the
+  filters that threw for every feature that lacked an attribute — and the names written on the map are set in a
+  lighter colour, which reads better under pins, tokens and walls. A scene keeps the style it was drawn with, so it
+  draws again as it was made.
 - The setting **Custom map style** is offered as the theme `custom`, kept for worlds that used it before themes.
+- The credit in the corner of a scene image is set smaller and without its white box: light on a dark map, dark on
+  a light one.
+- Dark draws its ground, roads and buildings a step lighter, so a scene shows its streets, and its names nearly
+  white, with dark halos. A theme built on one of the module's is laid over it whole, so its colour for a group
+  wins over the one the module's gave a single layer.
+- **zoom in** or **zoom out** beside **Grid** is a button: it asks whether to draw the map at the nearest scale where
+  the squares fit, as choosing the square does. **Walls and doors** comes before **Grid** in the bar, with its box
+  after its name, so it stays put as the map zooms.
+- The map window's bar has two rows: what the scene is made of, then the buttons followed by the coordinates of the
+  map's centre, so the coordinates, which change as the map moves, move nothing else.
+- The pins in the map window are a panel, **Pins**, opened and closed by its head, above **Map details**; each
+  stays as it is left. The hints of both are in the ⓘ on their heads.
 
 ## 0.5.0 - 2026-12-15
 

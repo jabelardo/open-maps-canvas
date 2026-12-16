@@ -16,6 +16,7 @@ import {
   squarePixels,
   systemSquare
 } from "./grid.mjs";
+import { applyDetails, detailLayers, keptDetails, leftOut } from "./map-details.mjs";
 import { fetchExtras, sceneWalls } from "./osm-extras.mjs";
 import { slugify } from "./pin-sets.mjs";
 import { isStyleError } from "./themes.mjs";
@@ -60,14 +61,58 @@ function attributionOf(map, extra) {
 }
 
 /**
+ * The ink of the credit, for the map under it: light on a dark map and dark on a light one, each with a halo of the
+ * other, so it reads on any theme without a box over the map.
+ * @param {Uint8ClampedArray} pixels  RGBA, as getImageData gives them
+ * @returns {{text: string, halo: string}}
+ */
+export function creditInk(pixels) {
+  let sum = 0;
+  for (let i = 0; i < pixels.length; i += 4)
+    sum += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+  const dark = pixels.length > 0 && sum / (pixels.length / 4) < 128;
+  return dark
+    ? { text: "rgba(255,255,255,0.75)", halo: "rgba(0,0,0,0.5)" }
+    : { text: "rgba(0,0,0,0.7)", halo: "rgba(255,255,255,0.5)" };
+}
+
+/** The credit the map data's licence asks for, set small in the corner of the image. */
+function drawCredit(ctx, credit, width, height) {
+  const size = Math.max(9, Math.round(height / 108));
+  ctx.font = `${size}px sans-serif`;
+  const pad = Math.round(size * 0.6);
+  const textWidth = Math.max(1, Math.ceil(ctx.measureText(credit).width));
+  const x = Math.max(0, width - textWidth - pad);
+  const y = height - pad;
+  const ink = creditInk(ctx.getImageData(x, y - size, textWidth, size).data);
+  ctx.textBaseline = "bottom";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2, Math.round(size / 4));
+  ctx.strokeStyle = ink.halo;
+  ctx.strokeText(credit, x, y);
+  ctx.fillStyle = ink.text;
+  ctx.fillText(credit, x, y);
+}
+
+/**
  * Render a map view off screen. The view is laid out as a 1920 × 1080 page, whatever the size of the image,
  * so names and roads keep the weight they have on a screen.
- * @param {object} view  {style, center: [lng, lat], zoom, width, height, walls, attribution}; zoom is for a
- *   1920 px wide page; attribution is the theme's credit, added to the map's
+ * @param {object} view  {style, center: [lng, lat], zoom, width, height, walls, attribution, details}; zoom is for
+ *   a 1920 px wide page; attribution is the theme's credit, added to the map's; details, the keys of the details
+ *   left out of the map (map-details.mjs)
  * @returns {Promise<{blob: Blob, bounds: object, tiles: object[]|null}>}  tiles: the outlines of the buildings,
  *   when walls are asked for and the map is small enough for them
  */
-export async function renderMapImage({ style, center, zoom, width, height, walls = false, attribution = null }) {
+export async function renderMapImage({
+  style,
+  center,
+  zoom,
+  width,
+  height,
+  walls = false,
+  attribution = null,
+  details = []
+}) {
   const holder = document.createElement("div");
   holder.style.cssText =
     `position:fixed;left:-99999px;top:0;width:${BASE_WIDTH}px;height:${BASE_HEIGHT}px;` +
@@ -86,6 +131,10 @@ export async function renderMapImage({ style, center, zoom, width, height, walls
       preserveDrawingBuffer: true,
       pixelRatio: width / BASE_WIDTH
     });
+    // The details left out, as soon as the style is there to leave them out of: the map is idle only once it has
+    // drawn the style as they leave it
+    const left = leftOut(details, { walls });
+    if (left.size) map.once("style.load", () => applyDetails(map, detailLayers(map.getStyle()), left));
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("The map took too long to load.")), 90000);
       map.on("error", event => {
@@ -115,17 +164,7 @@ export async function renderMapImage({ style, center, zoom, width, height, walls
     const ctx = out.getContext("2d");
     ctx.drawImage(map.getCanvas(), 0, 0, width, height);
 
-    // The credit the map data's licence asks for, set in the corner of the image
-    const credit = attributionOf(map, attribution);
-    const size = Math.round(height / 90);
-    ctx.font = `${size}px sans-serif`;
-    const pad = Math.round(size * 0.5);
-    const textWidth = ctx.measureText(credit).width;
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    ctx.fillRect(width - textWidth - pad * 2, height - size - pad * 2, textWidth + pad * 2, size + pad * 2);
-    ctx.fillStyle = "#222";
-    ctx.textBaseline = "bottom";
-    ctx.fillText(credit, width - textWidth - pad, height - pad);
+    drawCredit(ctx, attributionOf(map, attribution), width, height);
 
     const blob = await new Promise(resolve => out.toBlob(resolve, "image/webp", 0.9));
     if (!blob) throw new Error("The map image could not be written.");
@@ -255,7 +294,7 @@ function warnNoExtras(warning) {
  * system's when left out), and the map is drawn a little closer or farther, so that a square is a whole number of
  * pixels.
  * @param {object} options  {name, setId, styleKey, style, center, zoom, width, height, walls, grid, square,
- *   attribution}
+ *   attribution, details}
  * @returns {Promise<Scene>}
  */
 export async function createMapScene({
@@ -270,14 +309,16 @@ export async function createMapScene({
   walls = false,
   grid = "none",
   square = null,
-  attribution = null
+  attribution = null,
+  details = []
 }) {
   const chosen = chosenSquare(square);
+  const kept = keptDetails(details);
   const squares = squaresFor(grid, center, zoom, width, chosen ?? systemSquare());
   if (squares) zoom = squares.zoom;
   const expected = pageBounds(center, zoom, BASE_WIDTH, BASE_HEIGHT);
   const job = walls && wallsAllowed(expected, 1.05) ? extrasFor(expected, null) : null;
-  const rendered = await renderMapImage({ style, center, zoom, width, height, walls, attribution });
+  const rendered = await renderMapImage({ style, center, zoom, width, height, walls, attribution, details: kept });
   const { blob, bounds } = rendered;
   const made = await mapWalls(rendered, job, { width, height });
   const withWalls = !!made.walls;
@@ -304,7 +345,8 @@ export async function createMapScene({
           walls: withWalls,
           grid: squares ? "square" : "none",
           square: keptSquare(squares?.square ?? chosen),
-          attribution
+          attribution,
+          details: kept
         },
         osm: made.osm
       }
@@ -341,7 +383,7 @@ async function setBackground(scene, src) {
  * the grid.
  * @param {Scene} scene
  * @param {object} [changes]  {setId, styleKey, style, center, zoom, width, height, walls, grid, square,
- *   attribution}
+ *   attribution, details}
  * @returns {Promise<Scene>}
  */
 export async function regenerateScene(scene, { setId, ...changes } = {}) {
@@ -356,6 +398,7 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
   const squares = squaresFor(view.grid, view.center, view.zoom, view.width, chosen ?? systemSquare());
   if (squares) view.zoom = squares.zoom;
   view.square = keptSquare(squares?.square ?? chosen);
+  view.details = keptDetails(view.details);
   const expected = pageBounds(view.center, view.zoom, BASE_WIDTH, BASE_HEIGHT);
   const job = view.walls && wallsAllowed(expected, 1.05) ? extrasFor(expected, flags.osm) : null;
   const rendered = await renderMapImage(view);

@@ -1,15 +1,27 @@
 # Open Maps Canvas
 
-A Foundry VTT module (v14) that turns a view of a real-world map into a 16:9 scene and puts
-pins on it. Pins belong to named sets, one per city or region; they can link to scenes and journals, and each
-one can be shown to or hidden from the players.
+A Foundry VTT module (v14) that turns a view of a real-world map into a 16:9 scene and puts pins on it. Pins belong
+to named sets, one per city or region; they can link to scenes and journals, and each one can be shown to or hidden
+from the players.
 
-The idea comes from [ofm-map-canvas](https://github.com/openfantasymap/ofm-map-canvas). This module draws the
-map in the browser with MapLibre and the keyless [OpenFreeMap](https://openfreemap.org) styles (OpenStreetMap
-data), so it needs no licence key or render server. Its five themes are built on those styles, with the faults
-those styles have corrected as they are read and the names on the map set in a lighter colour, so that a scene
-reads at a distance under pins and tokens. `THEMES` in `scripts/constants.mjs` is where they are, and where
-another provider would go; FantasyMaps worlds are not supported yet.
+![The map window over Gamla stan, in Stockholm, with a set of pins: green for those the players see, grey for the
+hidden ones](docs/images/map-window.webp)
+
+The maps are OpenStreetMap's, drawn in your browser from the free tiles of [OpenFreeMap](https://openfreemap.org):
+there is no account to open, no licence key and no server to set up. The idea comes from
+[ofm-map-canvas](https://github.com/openfantasymap/ofm-map-canvas).
+
+With it you can:
+
+- make a scene of any place in the world, from a whole city to one street, in one of six themes or in one of your
+  own;
+- mark the places of your game with pins, link them to its scenes and journals, and show each one to the players
+  when they find it;
+- make scenes for tokens, with squares true to the map and walls and doors along the buildings;
+- leave out of a scene what you don't want under your tokens, such as the icons of shops or the names of streets.
+
+This page is for GMs. How to write themes and dataset modules, the API, and how to work on the module are in the
+[technical reference](docs/technical.md).
 
 ## Install
 
@@ -19,36 +31,91 @@ In Foundry, go to **Add-on Modules**, click **Install Module** and paste this ma
 https://github.com/jabelardo/open-maps-canvas/releases/latest/download/module.json
 ```
 
-## Use
+## Making a map scene
 
 1. Open the **Open Maps Canvas** group in the scene controls and click **New map scene** (GM only).
 2. Move the map, or find a place with the box in its corner. The view is always 16:9: what it shows is what the
    scene will show. A larger window shows the same map larger, not more of it.
-3. Click **Make a scene**. The scene gets a new pin set of its own, named after it, unless you choose a set in the
+3. Choose the **Map style** and the **Scene size**: 1920 × 1080, 2560 × 1440 or 3840 × 2160.
+4. Click **Make a scene**. The scene gets a new pin set of its own, named after it, unless you choose a set in the
    list to share its pins with the scenes already made of it. The image is saved under
-   `worlds/<world>/open-maps-canvas/`. Scene size is 1920 × 1080, 2560 × 1440 or 3840 × 2160.
+   `worlds/<world>/open-maps-canvas/`.
 
-On a map scene, **This scene's map** opens the window with the view, style, size, grid, walls and pin set the scene
-was made with. Change any of them and click **Update the scene** to draw it again: the pins follow the map, and
-tokens, walls drawn by hand, drawings and the rest stay where they are on the canvas. With nothing changed, it draws
-the map again from the latest map data. **Make a new scene** makes another scene of what the window shows.
+The window's left side has two panels, **Pins** and **Map details**, each opened and closed by its head and left as
+you leave it. The ⓘ on a head says what the panel is for. The bar above the map has what the scene is made of on its
+first row, and on the second the buttons, then the coordinates of the map's centre.
+
+### Drawing a scene again
+
+On a map scene, **This scene's map** opens the window with the view, style, size, grid, walls, map details and pin
+set the scene was made with. Change any of them and click **Update the scene** to draw it again: the pins follow the
+map, and tokens, walls drawn by hand, drawings and the rest stay where they are on the canvas. With nothing changed,
+it draws the map again from the latest map data. **Make a new scene** makes another scene of what the window shows.
 
 ### Finding a place
+
+![The box in the corner of the map, which found two squares named Plaza Bolívar: the one in the centre of Caracas
+first, marked on the map](docs/images/find-a-place.webp)
 
 The box in the corner of the map finds a place by its name, or by its coordinates:
 
 - **A name**, then Enter: the places of that name, those in or near the area the map shows first, from OpenStreetMap's
   search, Nominatim. The map goes to the first; choose another in the list, with the mouse or the arrow keys.
-  Nominatim is asked only on Enter, as its usage policy asks, and at most once a second.
-- **Coordinates**, read without asking any server: `10.5061, -66.9146`, `10,5061 -66,9146`,
-  `10°30′22″N 66°54′53″W` (O for west, as in Spanish; in German, O is east), `N 10° 30.37′ W 66° 54.88′`, or a link of
-  Google Maps, OpenStreetMap or a `geo:` address, whose zoom is kept.
+- **Coordinates**, such as `59.3251, 18.0708`, `10,5061 -66,9146`, `10°30′22″N 66°54′53″W` (O for west, as in
+  Spanish; in German, O is east), `N 10° 30.37′ W 66° 54.88′`, or a link of Google Maps, OpenStreetMap or a `geo:`
+  address, whose zoom is kept.
 
 The place found is marked; click the mark to add a pin there, named after it. Escape clears the box and the mark.
-Click the coordinates in the bar to copy those of the centre of the map. The setting **Place search server** takes
-another Nominatim server, or none: then places are found by their coordinates only.
+Click the coordinates in the bar to copy those of the centre of the map.
 
-### The grid, and tokens
+## Themes
+
+![Gamla stan, in Stockholm, in the six themes: Liberty, Bright, Positron, Dark, Fiord and Neon](docs/images/themes.webp)
+
+**Map style** in the window's bar is the theme the map is drawn in. The module brings six:
+
+- **Liberty**, in full colour, with blue water and buildings in 3D, and **Bright**, in the soft colours of a printed
+  street map: the two are OpenFreeMap's own styles.
+- **Positron**, pale grey, under which pins and tokens stand out.
+- **Dark**, in dark greys, for a scene at night.
+- **Fiord**, in the blues of slate.
+- **Neon**, roads of pink and purple light on a black ground: the larger the road, the hotter its pink.
+
+All six draw the same things: the names of shops, schools and parks with their icons, the numbers of roads, and the
+grounds of schools and hospitals. The names on the map are set in a lighter colour than OpenFreeMap's, so that a
+scene reads at a distance under pins, tokens and walls. A map scene keeps the theme it was made with, and **Update
+the scene** draws it again in another.
+
+A world or a module can bring themes of its own, which the list shows below a line. One that cannot be read is
+listed but greyed out, with the reason in its tooltip. To make your own, see [Themes](docs/technical.md#themes) in the
+technical reference: it walks through a whole theme, Crimson, which `examples/themes.json` has with two more to copy.
+
+## Map details
+
+![Plaza Bolívar, in Caracas, with every detail, and without shops, street names, road numbers and one-way
+arrows](docs/images/map-details.webp)
+
+**Map details**, the panel under the pins, lists what the map draws over its ground, roads and buildings: shops,
+schools and stops; names of places; street names; road numbers; names of rivers and lakes; one-way arrows;
+boundaries; and buildings in 3D. Untick one to leave it out of the map, and of the scene's picture with it: a scene
+for tokens may want no icons under them, or streets without their names.
+
+A scene's picture is one flat image, so a detail is left out as it is drawn. The scene keeps the choice, and
+**Update the scene** draws it again the same way, or with another choice. A new map starts with the choice the last
+one was left with.
+
+- A detail the theme does not draw is greyed out. A theme a world brings from other tiles may offer few details, or
+  none.
+- **Buildings in 3D** are drawn flat while the scene gets walls, and cannot be ticked. A tall building's roof is drawn
+  away from its outline on the ground, more so near the edges of the map, and the walls follow the outline: drawn
+  flat, the building lies on its walls.
+
+## Scenes for tokens
+
+![The window's bar with Walls and doors ticked and squares of 1.5 m, which are 44 px on the scene, drawn over the lanes
+of Gamla stan](docs/images/grid.webp)
+
+### The grid
 
 **Grid** in the window's bar is the side of a square for tokens: type it, such as `2 m`, `5 ft` or `1,5 m`, or
 choose **1.5 m** or **5 ft** from its list. Games measure in squares of their own: 5 ft in D&D and Pathfinder, 2 m
@@ -58,14 +125,14 @@ in others, whatever their Foundry system says.
   ruler measures in metres or kilometres, at any scale. When an update changes the scale, the grid keeps its type and
   size and its distance follows.
 - **A square**: squares for tokens, so that a token of one square is as large as a person on the map. Beside the box,
-  the window says how large a square will be on the scene, such as **64 px**, and draws the squares over the map,
+  the window says how large a square will be on the scene, such as **44 px**, and draws the squares over the map,
   following what is typed. The map is drawn a little closer or farther, by less than a pixel in a square, so that the
   squares lie true on it. Tokens need squares of **40 to 300 px**: on a map too far or too close for that, the window
-  says **zoom in** or **zoom out**, and choosing a square, making the scene or updating it asks whether to draw the
-  map at the nearest scale where they fit. The scene keeps its size in pixels, and covers less ground, or more.
+  says **zoom in** or **zoom out**, a button that asks whether to draw the map at the nearest scale where they fit;
+  choosing a square, making the scene or updating it asks the same. The scene keeps its size in pixels, and covers
+  less ground, or more.
 
-The scene keeps its grid, and the next new map starts with the last one chosen. A scene made by a call with
-`grid: "square"` and no `square` gets the game system's (1.5 m for a system that measures in no length).
+The scene keeps its grid, and the next new map starts with the last one chosen.
 
 Squares for tokens make small scenes: on a 3840 × 2160 scene, squares of 2 m and 100 px cover about 77 m across, and
 squares of 50 px about 154 m. That is a street, a square or a building with its yard, with its walls and doors.
@@ -84,93 +151,23 @@ OpenStreetMap also gives the scene what the map's tiles do not have:
   everything, a wall lower than 1.2 m and a fence only movement, a hedge movement and, in part, sight and light;
 - **no walls** for roofs and carports, which are open at the sides.
 
-These come from an Overpass API server, asked while the picture is drawn. The answer is kept on the scene, so
-updating it again asks nothing unless the map moves out of it. Public servers are sometimes busy or down: the module
-tries those of the setting **OpenStreetMap servers for doors and fences** in turn, and when none answers the scene
-still gets the walls of its buildings, with a warning. The first server, of dresel.systems, has one server per
-continent (`{continent}` in its address). The main server, overpass-api.de, asks apps that only read the map not to
-use it, so it is not in the list; add it, or a server of your own, if you like. Leave the setting empty to ask no
-server.
+Doors, garden walls and fences are asked for from OpenStreetMap's servers while the picture is drawn. Public servers
+are sometimes busy or down: when none answers, the scene still gets the walls of its buildings, with a warning. The
+setting **OpenStreetMap servers for doors and fences** says which are asked; left empty, none is.
 
 - Walls are made for maps **1 km across or less**: a street or a neighbourhood. The bar shows how far the map is
   across; while it is wider, the box is greyed out and says **Walls: zoom in**, and its tooltip says how far.
-- Walls are made along the buildings the **theme** draws. A theme that draws none, such as one from another
-  provider's tiles, greys the box and says **Walls: no buildings**: see [Themes](#themes).
+- Walls are made along the buildings the theme draws. A theme that draws none, such as one a world brings from other
+  tiles, greys the box and says **Walls: no buildings**.
 - Each building, or each block of buildings that touch, is a solid outline, with no rooms. Where OpenStreetMap has
   few buildings or entrances mapped, there are few walls or doors.
 - **Update the scene** makes the walls again for the new map, and keeps the walls drawn by hand. Untick the box and
   update to take the walls away; token vision is turned off with them.
+- On a scene with walls, buildings are drawn flat, so that they lie on their walls: see [Map details](#map-details).
 
-### Themes
+## Pins
 
-**Map style** in the window's bar is the theme the map is drawn in: the five the module brings, **Liberty**,
-**Bright**, **Positron**, **Dark** and **Fiord**, and any a world or a module adds.
-
-The five are built on [OpenFreeMap](https://openfreemap.org)'s styles, drawn from their tiles, with two changes the
-module makes for a game map: the faults those styles have are corrected as they are read, and the names written on
-the map are set in a lighter colour, so a scene reads at a distance under pins, tokens and walls. A map scene keeps
-the theme it was made with, and **Update the scene** draws it again in another.
-
-A world brings its own in `worlds/<world>/open-maps-canvas/themes.json`, next to the scene images it makes;
-`examples/themes.json` is one to copy. A module brings them the same way a dataset module brings pins:
-
-```json
-"flags": { "open-maps-canvas": { "themes": [
-  { "key": "sepia", "label": "Sepia", "base": "positron", "colours": { "water": "#b9c6c4" }, "hide": ["aeroway"] }
-] } }
-```
-
-Themes are taken in order — the five built in, then those of the active modules, then the world's own — and the
-first to claim a key keeps it. A theme that cannot be read in ten seconds is still listed, but not offered, with the
-reason in its tooltip, and it is asked for again five minutes later. One that MapLibre will not draw says why when it
-is chosen, and there is no scene to make of it until another is chosen.
-
-A theme is one of two kinds.
-
-- **A style of its own**, with `url`: a MapLibre style (style.json) anywhere it can be read from. It brings its own
-  tiles, so it has to be a style drawn from the tiles it names: one written for MapTiler's or Carto's tiles draws
-  nothing on OpenFreeMap's, and the other way about. Carto Positron, in `examples/themes.json`, is one: drawn from
-  Protomaps' tiles, it has no buildings, so its scenes can have no walls.
-- **A palette over a base**, with `base` and `colours`. A `base` is a style URL, or the key of one of the five,
-  which keeps its look and its corrections under the palette. A colour is set by **group**: a group is a
-  `source-layer` name that any OpenMapTiles style shows — `water`, `waterway`, `landcover`, `landuse`, `park`,
-  `building`, `transportation`, `transportation_name`, `place`, `poi`, `boundary`, `aeroway`, `aerodrome_label`,
-  `water_name`, `housenumber` — or `background`, which is the layer of that name. It colours every layer of that
-  group, and a name that matches no layer, or a colour that is not one, is logged and left out.
-
-Three keys say what a palette cannot:
-
-- `layers`: paint and layout written for one layer id, as `{ "water": { "paint": { "fill-opacity": 0.8 } } }`.
-  Written after `colours` and `hide`, so it has the last word. A layer's entry with a value its property cannot take,
-  such as a word where a number goes, is logged and left out, and the layer is drawn as the base has it.
-- `hide`: layer ids or group names not to draw at all.
-- `attribution`: an extra credit line, for a base that is not OpenStreetMap data. It is drawn on the scene image
-  with the map's own credits, and a style of its own can have one too.
-
-### The scene controls
-
-The module has its own group in the scene controls, for the GM, below Journal Notes:
-
-| Tool                  | What it does                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------------- |
-| **Pins**              | double-click a pin to open it, drag it to move it on the map, Ctrl / ⌘ + click to edit it |
-| **Show or hide pins** | click a pin, or drag a box around several, to show it to the players or hide it           |
-| **Pin types**         | the types of pins this group and the map window show; a dot on the button while filtering |
-| **This scene's map**  | the map window with how the scene was made, to change it and draw it again; on map scenes |
-| **New map scene**     | the map window, to make a new scene                                                       |
-
-Hold **Alt** to see the names of all the pins.
-
-### Working with some types of pins
-
-To work with only some types of pins, say the churches, choose them: under the search in the map window, or with
-**Pin types** in the module's group. Click a type to show only that type; click it again to show them all.
-**Shift + click** adds a type to those shown, or takes it away. The window and the canvas each have their own
-filter, kept on this computer. The window's hides the other pins in its list and map; the canvas's hides them in
-the module's group, so clicks, boxes and Alt reach only the types shown. The Tokens layer and the players are not
-filtered.
-
-## Pin sets
+### Pin sets
 
 A set is a named list of pins attached to one region. A scene is attached to the set chosen when it was made
 and shows the set's pins that fall inside it. Change a pin and every scene of its set follows.
@@ -197,16 +194,8 @@ A shown pin is part of the map: the GM and the players see it on every layer. Hi
 assistant GMs, drawn fainter, in the module's group, and on every layer while the client setting **Show hidden pins
 on every layer** is on, as it is at first.
 
-Pins are not notes: the module draws them on a canvas layer of its own, from the scene's set, so a change to a set
-shows at once on every client. Pins have the size Foundry gives a new note. The pin notes of scenes made before
-0.3.0 are removed when the GM next loads the world; notes made by hand stay.
-
-### Pins that are close together
-
-A Foundry note grows with the zoom, so zooming in never separates two notes that overlap. Pins don't: they follow
-the zoom until they are 24 pixels wide on screen, then keep that size, and zooming in pulls a cluster apart the way
-a web map does. The client setting **Largest pin size on screen** changes the size for each person; 0 lets pins
-grow with the map. A pin is drawn as a disc with a white ring, like the markers in the window.
+The secret is never copied to the scene, but pin sets are kept in a world setting, which Foundry sends to every
+client: a player who reads settings from the browser console can find it.
 
 ### Pins on a scene
 
@@ -222,129 +211,58 @@ secret and its scene. A journal is named only to those who may read it.
 | GM     | Ctrl / ⌘ + click       | the pin form                                                             |
 | Player | double click           | the journal if they may read it, otherwise a card with the name and note |
 
-Only the GM follows a pin to its scene.
+Only the GM follows a pin to its scene. Hold **Alt** to see the names of all the pins.
 
-The secret is never copied to the scene, but pin sets are kept in a world setting, which Foundry sends to every
-client: a player who reads settings from the browser console can find it.
+### Pins that are close together
 
-## Datasets
+A Foundry note grows with the zoom, so zooming in never separates two notes that overlap. Pins don't: they follow
+the zoom until they are 24 pixels wide on screen, then keep that size, and zooming in pulls a cluster apart the way
+a web map does. The client setting **Largest pin size on screen** changes the size for each person; 0 lets pins
+grow with the map. A pin is drawn as a disc with a white ring, like the markers in the window.
 
-Pins travel as JSON files. **Export** writes the chosen set; **Import from a file** reads one. Importing a set
-the world already has updates it: its links to scenes and journals, what the players see and the pins added by
-hand are kept.
+### Working with some types of pins
 
-```json
-{
-  "format": "open-maps-canvas",
-  "version": 1,
-  "id": "caracas-2010",
-  "name": "Caracas 2010",
-  "region": { "west": -67.35, "south": 10.1, "east": -66.25, "north": 10.7 },
-  "markers": [
-    {
-      "id": "plaza-bolivar",
-      "lat": 10.506,
-      "lng": -66.9146,
-      "label": "La plaza Bolívar",
-      "type": "town",
-      "note": "",
-      "secret": "",
-      "visible": false,
-      "journalUuid": null,
-      "sceneUuid": null
-    }
-  ]
-}
-```
+To work with only some types of pins, say the churches, choose them: under the search in the map window, or with
+**Pin types** in the module's group. Click a type to show only that type; click it again to show them all.
+**Shift + click** adds a type to those shown, or takes it away. The window and the canvas each have their own
+filter, kept on this computer. The window's hides the other pins in its list and map; the canvas's hides them in
+the module's group, so clicks, boxes and Alt reach only the types shown. The Tokens layer and the players are not
+filtered.
 
-A bare `{ "markers": [...] }` file (the osm-world-map pins format) is read too; its region is worked out from
-its pins. Types: `generic`, `town`, `church`, `danger`, `tower`, `occult`, `anomaly`, `archive`, `port`,
-`airport`.
+### Sharing pins
 
-### Dataset modules
+Pins travel as files. **Export** writes the chosen set; **Import from a file** reads one. Importing a set the world
+already has updates it: its links to scenes and journals, what the players see and the pins added by hand are kept.
+`examples/landmarks.json` is a small set to try it with.
 
-A dataset lives in its own module that requires this one and lists its files in `module.json`:
+**Import from a dataset module** lists the sets that the active modules bring. A module can also bring an adventure
+whose scenes and journals come with their pins. Making such a module is in the
+[technical reference](docs/technical.md#pin-sets-and-dataset-modules).
 
-```json
-"relationships": { "requires": [{ "id": "open-maps-canvas", "type": "module" }] },
-"flags": { "open-maps-canvas": { "datasets": [
-  { "id": "caracas-2010", "name": "Caracas 2010", "path": "data/caracas-2010.json" }
-] } }
-```
+## The scene controls
 
-**Import from a dataset module** lists the datasets of the active modules. `examples/landmarks.json` is a small
-dataset to try **Import from a file** with.
+The module has its own group in the scene controls, for the GM, below Journal Notes:
 
-A dataset module can also carry an Adventure compendium with journals and map scenes. Importing that adventure
-imports the module's pin sets too, so its scenes get their pins and the pins open its journals. For that, give
-the journals fixed ids and put their UUIDs (`JournalEntry.<id>`, or `JournalEntry.<id>.JournalEntryPage.<id>`) in
-the pins' `journalUuid`, and give each scene the flags of a map scene:
+| Tool                  | What it does                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| **Pins**              | double-click a pin to open it, drag it to move it on the map, Ctrl / ⌘ + click to edit it |
+| **Show or hide pins** | click a pin, or drag a box around several, to show it to the players or hide it           |
+| **Pin types**         | the types of pins this group and the map window show; a dot on the button while filtering |
+| **This scene's map**  | the map window with how the scene was made, to change it and draw it again; on map scenes |
+| **New map scene**     | the map window, to make a new scene                                                       |
 
-```json
-"flags": { "open-maps-canvas": {
-  "setId": "caracas-2010",
-  "bounds": { "west": -66.94, "south": 10.49, "east": -66.87, "north": 10.52 }
-} }
-```
+## Settings
 
-The bounds are the edges of the scene's map image, which must be a Web Mercator map such as the ones this module
-draws.
+| Setting                                        | What it does                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| **Scene size**                                 | the size of new scenes in pixels, also chosen in the window's bar |
+| **Place search server**                        | the server that finds places by name; empty: by coordinates only  |
+| **OpenStreetMap servers for doors and fences** | the servers asked for doors, garden walls and fences; empty: none |
+| **Custom map style**                           | a style kept from before themes, offered as the theme `custom`    |
+| **Largest pin size on screen**                 | how large pins grow as you zoom in; 0 lets them grow with the map |
+| **Show hidden pins on every layer**            | for the GM: hidden pins, drawn fainter, on every layer            |
 
-## Development
-
-Link the module into Foundry's data folder, so Foundry loads it straight from the repository:
-
-```sh
-ln -s "$PWD" <foundry data>/Data/modules/open-maps-canvas
-```
-
-The tools need Node 20 or later. They are only for development: Foundry does not use `package.json`,
-`node_modules/` or `tests/`, and the release zips leave them out.
-
-```sh
-npm install                 # Biome and Vitest
-npm run lint                # Biome: lint and formatting of JS, CSS, JSON and Markdown
-npm run format              # Biome: format and apply the safe fixes
-npm test                    # Vitest: unit tests
-npm run test:watch          # tests again on every change
-npm run check               # what CI would run: lint, then tests
-npm run package -- 0.2.0    # the release files of version 0.2.0, in dist/
-```
-
-`biome.json` keeps `vendor/` and the dataset files out of the checks, and declares the Foundry globals, so an
-undeclared name is an error. The unit tests run in Node against a small stand-in for Foundry
-(`tests/foundry.mjs`). They cover the map projection, pin sets and datasets, where a scene's pins go, the module's
-group in the scene controls, and the pin rules: who sees a pin, what its card tells each user and where the card goes,
-what a click and a double click do for the GM and for a player, moving pins, showing or hiding them, and the filter
-by type; also the grid of a scene drawn again, how building outlines become walls, and how OpenStreetMap's
-entrances, barriers and roofs become doors, walls and gaps, asking one server after another; and the reading of
-coordinates and links, the place search, and the squares for tokens: the square chosen, the scale that makes
-it whole pixels, and the grid of a scene drawn again. The map window, the image
-rendering and the drawing of the pins need a browser and are not covered.
-
-### Releasing
-
-1. Put the new version in `module.json`, and give `CHANGELOG.md` a `## 0.2.0 - <date>` section (rename
-   `## Unreleased`, if there is one).
-2. Commit, then push the commit and a tag for the version: `git tag v0.2.0 && git push origin master v0.2.0`.
-
-The tag starts the **Release** workflow (`.github/workflows/release.yml`). It runs the lint and the tests, builds
-the release files with `tools/package.sh` and publishes a GitHub release with the changelog section as its notes.
-The release carries the module's manifest and zip; the manifest URL under [Install](#install) always points at
-the latest one. The workflow stops if the tag does not match the manifest, or if the changelog has no section
-for the version. A tag with a hyphen, such as `v0.2.0-beta.1`, makes a pre-release, which those URLs skip.
-
-## API
-
-`game.modules.get("open-maps-canvas").api`: `open()` (or `open({ scene })` for a map scene), `pinSets`, `themes`
-(`listThemes()` and `themeFor(key)`, what the map window's list is built from), `createMapScene(options)`,
-`regenerateScene(scene, changes)`. The changes may give another `styleKey` and `style`,
-`center`, `zoom` (that of a 1920 px wide page), `width` and `height`, `setId`, `walls` (true or false), `grid`
-(`"square"` or `"none"`) and `square` (the side of a square, such as `"2 m"` or `{ distance: 5, units: "ft" }`; the
-game system's when the scene has none); left out, the scene keeps what it had. `createMapScene` takes the same, with a `name`.
-The pins of the scene on the canvas are `canvas.openMapsCanvas.markers`. The module's walls carry the flag
-`flags["open-maps-canvas"].made`, the kind of wall: `building`, `door`, `wall`, `low-wall`, `fence` or `hedge`
-(those of 0.4.0 have `building: true`). The OpenStreetMap answer a scene keeps is its flag `osm`.
+The last two apply only on this computer, for each person.
 
 ## Credits
 

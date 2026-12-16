@@ -11,6 +11,66 @@
   gap: 6px;
   min-height: 0;
 }
+/* The side's panels, each opened and closed by its head: the pins take the room the details leave them */
+.open-maps-canvas .omc-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--color-border, #7a7971);
+  border-radius: 4px;
+}
+.open-maps-canvas .omc-panel-pins.omc-open {
+  flex: 1 1 auto;
+}
+/* Open, the details show whole, and the pins' list takes what room is left */
+.open-maps-canvas .omc-panel-details {
+  flex: 0 0 auto;
+  max-height: 60%;
+}
+.open-maps-canvas .omc-panel-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 3px;
+  background: rgba(127, 127, 127, 0.12);
+  justify-content: flex-start;
+  font-weight: bold;
+}
+/* What the panel is for, in its tooltip, at the head's far end */
+.open-maps-canvas .omc-panel-info {
+  margin-left: auto;
+  font-weight: normal;
+  opacity: 0.6;
+}
+/* The arrow on a panel's head points down while the panel is open */
+.open-maps-canvas .omc-chevron {
+  transition: transform 0.15s;
+}
+.open-maps-canvas .omc-panel.omc-open .omc-chevron {
+  transform: rotate(90deg);
+}
+.open-maps-canvas .omc-panel-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 6px;
+}
+.open-maps-canvas .omc-panel-body[hidden] {
+  display: none;
+}
+.open-maps-canvas .omc-details {
+  gap: 0;
+  overflow-y: auto;
+}
+.open-maps-canvas .omc-details .omc-check.omc-unavailable {
+  opacity: 0.6;
+  font-style: italic;
+}
 .open-maps-canvas .omc-main {
   flex: 1 1 auto;
   display: flex;
@@ -94,6 +154,13 @@
   opacity: 0.75;
 }
 .open-maps-canvas .omc-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* What the scene is made of, then what to do with it and where the map is: the coordinates, which change as the map
+   moves, come last on the second row, after the buttons, so they move nothing else */
+.open-maps-canvas .omc-bar-row {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -197,16 +264,25 @@
 .open-maps-canvas .omc-grid-list .omc-grid-choice.omc-active {
   box-shadow: inset 3px 0 0 #d9480f;
 }
-.open-maps-canvas .omc-grid-px {
+/* How large a square is, as text; a button when the map is too far or too close for tokens */
+.open-maps-canvas .omc-bar .omc-grid-px {
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
+}
+.open-maps-canvas .omc-bar .omc-grid-px:disabled {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  color: inherit;
+  cursor: default;
 }
 .open-maps-canvas .omc-grid-px[hidden] {
   display: none;
 }
 .open-maps-canvas .omc-grid.omc-unavailable .omc-grid-px {
-  font-style: italic;
   color: #d9480f;
+  border-color: #d9480f;
   opacity: 1;
 }
 .open-maps-canvas .omc-walls.omc-unavailable {
@@ -215,7 +291,7 @@
 }
 .open-maps-canvas .omc-coords {
   flex: 1 1 auto;
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }

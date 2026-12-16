@@ -14,6 +14,7 @@ import {
   squarePixels,
   systemSquare
 } from "./grid.mjs";
+import { applyDetails, DETAILS, detailLayers, drawnDetails, FLAT, keptDetails, leftOut } from "./map-details.mjs";
 import { editPin } from "./pin-editor.mjs";
 import * as sets from "./pin-sets.mjs";
 import { formatCoordinates, PlaceFinder } from "./place-search.mjs";
@@ -39,8 +40,13 @@ const DEFAULT_VIEW = {
   walls: false,
   grid: "none",
   // The square for tokens, {distance, units}; none for the game system's
-  square: null
+  square: null,
+  // The keys of the details left out of the map (map-details.mjs)
+  details: []
 };
+
+/** The window's panels, open unless the GM closed them. */
+const PANELS = { pins: true, details: true };
 
 function reportError(err) {
   console.error(err);
@@ -66,6 +72,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       flyPin: MapDialog.#onFlyPin,
       togglePin: MapDialog.#onTogglePin,
       togglePins: MapDialog.#onTogglePins,
+      fitGrid: MapDialog.#onFitGrid,
+      togglePanel: MapDialog.#onTogglePanel,
       generate: MapDialog.#onGenerate,
       updateScene: MapDialog.#onUpdateScene
     }
@@ -127,6 +135,10 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #fitting = null;
   /** The grid's box as it was last left: the square chosen, or empty for none. */
   #chosenGrid = "";
+  /** The layers of the style the map has loaded that draw a detail; null until it has loaded one. */
+  #detailLayers = null;
+  /** The details the map leaves out now, as a string, so that it is changed only when they change. */
+  #detailsShown = null;
 
   /* -------------------------------------------- */
 
@@ -164,6 +176,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     // Before 0.3.0 the window kept the zoom of its own map instead, which is near enough to start from
     const { zoom, ...rest } = saved;
     const last = { ...DEFAULT_VIEW, ...rest, pageZoom: saved.pageZoom ?? zoom ?? DEFAULT_VIEW.pageZoom, setId: null };
+    last.details = keptDetails(last.details);
     const flags = this.scene?.flags?.[MODULE_ID];
     if (!flags) {
       this.#view = last;
@@ -178,7 +191,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       setId: flags.setId ?? null,
       walls: !!made?.walls,
       grid: made?.grid === "square" ? "square" : "none",
-      square: made?.square ?? null
+      square: made?.square ?? null,
+      // A scene made before details were left out draws all of them
+      details: keptDetails(made?.details)
     };
     // A scene from a dataset module may have only its edges
     if (!hasView) this.#pending = flags.bounds;
@@ -212,14 +227,24 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     const size = this.size;
     const sizes = Object.keys(SIZES).map(key => ({ key, label: key.replace("x", " × "), selected: key === size }));
-    return { styles: themes, sizes, scene: this.scene?.name ?? null };
+    const details = DETAILS.map(({ key }) => ({
+      key,
+      label: loc(`Details.${key}`),
+      shown: !this.view.details.includes(key)
+    }));
+    return { styles: themes, sizes, details, panels: this.#panels(), scene: this.scene?.name ?? null };
+  }
+
+  /** Which of the window's panels are open, as the GM left them. */
+  #panels() {
+    return { ...PANELS, ...(game.settings.get(MODULE_ID, "windowPanels") ?? {}) };
   }
 
   /**
    * The themes the window offers, in the order the registry gives them, each marked with whether it can be
    * drawn. One that cannot is listed but not offered, so a theme the world brought that is broken, or that names
    * a style that is not there, says so in the list rather than after a scene is asked for. The themes built in
-   * are not checked: they are the module's own, checking them would fetch five styles before the window opened,
+   * are not checked: they are the module's own, checking them would fetch six styles before the window opened,
    * and the one the window shows is read anyway. The theme the window shows must be one that can be drawn; a
    * scene whose own theme is gone falls back to the first that can, keeping the URL in its flags for the scene to
    * be drawn again. The themes are checked all at once, each with a time limit (themes.mjs).
@@ -242,6 +267,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       }
     }
     for (const theme of themes) theme.selected = theme.key === this.view.styleKey;
+    // A line in the list between the module's own themes and those a module or the world brings
+    const brought = themes.find(theme => theme.source !== "builtin");
+    if (brought && brought !== themes[0]) brought.separator = true;
     return themes;
   }
 
@@ -265,6 +293,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.view.styleKey = key;
     this.#theme = theme;
     this.#buildingsOk = theme.buildings;
+    // The layers of the style before are gone with it; those of this one are read once it has loaded
+    this.#detailLayers = null;
     this.#map.setStyle(theme.style, { diff: false });
     this.#onMove();
   }
@@ -324,7 +354,11 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     // A theme that draws no buildings gives the scene no walls: the style the map has loaded is what says so, and
     // it says it again every time another theme is drawn
     this.#map.on("style.load", () => {
-      this.#buildingsOk = hasBuildings(this.#map.getStyle());
+      const style = this.#map.getStyle();
+      this.#buildingsOk = hasBuildings(style);
+      // The details the theme draws, as it draws them, before any is left out
+      this.#detailLayers = detailLayers(style);
+      this.#detailsShown = null;
       this.#onMove();
     });
     // MapLibre refuses a whole style for one fault in it, and draws nothing: say so, once, and leave the window
@@ -334,6 +368,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       const key = this.#theme.key;
       this.#theme = null;
       this.#buildingsOk = false;
+      this.#detailLayers = null;
       this.#onMove();
       reportError(new Error(loc("Themes.Refused", { key, error: event.error.message })));
     });
@@ -371,6 +406,17 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#setUpGrid(root.querySelector(".omc-grid"));
     root.querySelector("input[name=walls]").addEventListener("change", event => {
       this.view.walls = event.target.checked;
+      // Buildings in 3D are drawn flat under walls
+      this.#refreshDetails();
+    });
+    root.querySelector(".omc-details").addEventListener("change", event => {
+      const box = event.target.closest("input[data-detail]");
+      if (!box) return;
+      const out = new Set(this.view.details);
+      if (box.checked) out.delete(box.dataset.detail);
+      else out.add(box.dataset.detail);
+      this.view.details = keptDetails([...out]);
+      this.#refreshDetails();
     });
     root.querySelector(".omc-coords").addEventListener("click", () => {
       const c = this.#map?.getCenter();
@@ -446,6 +492,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#markers.clear();
     this.#map?.remove();
     this.#map = null;
+    this.#detailLayers = null;
+    this.#detailsShown = null;
   }
 
   /** The width of the map in the window, in CSS pixels; 0 before the window has its size. */
@@ -477,8 +525,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /** Keep where the map is for the next new scene; not its set, which belongs to the scene it was made for. */
   #saveView() {
     if (this.#map) this.#onMove();
-    const { center, pageZoom, styleKey, walls, grid, square } = this.view;
-    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey, walls, grid, square });
+    const { center, pageZoom, styleKey, walls, grid, square, details } = this.view;
+    game.settings.set(MODULE_ID, "lastView", { center, pageZoom, styleKey, walls, grid, square, details });
   }
 
   #onMove() {
@@ -617,13 +665,19 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const far = px < MIN_SQUARE_PX;
     const squares = this.view.grid === "square";
     grid.classList.toggle("omc-unavailable", squares && !ok);
+    // How large a square is; or, for a map too far or too close, a button that offers the scale where they fit
     const measure = grid.querySelector(".omc-grid-px");
     measure.hidden = !squares;
-    measure.textContent = ok ? `${Math.round(px)} px` : loc(far ? "Grid.ZoomIn" : "Grid.ZoomOut");
+    measure.disabled = ok;
+    if (ok) measure.textContent = `${Math.round(px)} px`;
+    else {
+      const icon = far ? "fa-magnifying-glass-plus" : "fa-magnifying-glass-minus";
+      measure.innerHTML = `<i class="fa-solid ${icon}"></i> ${esc(loc(far ? "Grid.ZoomIn" : "Grid.ZoomOut"))}`;
+    }
     // Why a map is too far or too close, beside the box: a tooltip over it would hide its list
     const data = { px: Math.round(px), min: MIN_SQUARE_PX, max: MAX_SQUARE_PX };
     if (ok) delete measure.dataset.tooltip;
-    else measure.dataset.tooltip = loc(far ? "Grid.TooFar" : "Grid.TooClose", data);
+    else measure.dataset.tooltip = `${loc(far ? "Grid.TooFar" : "Grid.TooClose", data)} ${loc("Grid.FitClick")}`;
     const preview = this.element.querySelector(".omc-grid-preview");
     if (!preview) return;
     const shown = (px * this.#width()) / width;
@@ -695,6 +749,38 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       : this.#buildingsOk
         ? loc("Walls.TooWide", { now: formatDistance(across), max: formatDistance(WALLS_MAX_METRES) })
         : loc("Walls.NoBuildingsHint");
+    // Whether the scene gets walls decides whether its buildings are drawn in 3D
+    this.#refreshDetails();
+  }
+
+  /**
+   * The details the map draws, as the GM chose them, and the boxes that choose them. A detail the theme does not
+   * draw cannot be chosen. Nor can buildings in 3D while the scene gets walls: they are drawn flat, so that they lie
+   * on their walls. The map is changed only when what it leaves out changes, since this is asked every time it moves.
+   */
+  #refreshDetails() {
+    const root = this.element;
+    if (!root) return;
+    const walls = this.#withWalls();
+    const out = leftOut(this.view.details, { walls });
+    // Until the map has loaded its style, every detail is offered
+    const drawn = this.#detailLayers ? drawnDetails(this.#detailLayers) : null;
+    for (const box of root.querySelectorAll("input[data-detail]")) {
+      const key = box.dataset.detail;
+      const label = box.closest("label");
+      const none = !!drawn && !drawn.has(key);
+      const flat = key === FLAT && walls;
+      box.disabled = none || flat;
+      box.checked = !none && !out.has(key);
+      label.classList.toggle("omc-unavailable", none || flat);
+      if (none || flat) label.dataset.tooltip = loc(none ? "Details.None" : "Details.Flat");
+      else delete label.dataset.tooltip;
+    }
+    if (!this.#map || !this.#detailLayers) return;
+    const shown = [...out].sort().join();
+    if (shown === this.#detailsShown) return;
+    this.#detailsShown = shown;
+    applyDetails(this.#map, this.#detailLayers, out);
   }
 
   /* -------------------------------------------- */
@@ -1037,7 +1123,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       height,
       walls: this.#withWalls(),
       grid: this.view.grid === "square" ? "square" : "none",
-      square: this.view.grid === "square" ? (this.view.square ?? null) : null
+      square: this.view.grid === "square" ? (this.view.square ?? null) : null,
+      details: keptDetails(this.view.details)
     };
   }
 
@@ -1054,6 +1141,14 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     if (this.#withWalls()) hints.push(loc("Walls.With"));
     else if (this.scene?.walls.some(isMadeWall)) hints.push(loc("Walls.Removed"));
+    // The details left out that the theme draws; buildings drawn flat under walls go without saying
+    const drawn = this.#detailLayers ? drawnDetails(this.#detailLayers) : null;
+    const without = keptDetails(this.view.details).filter(
+      key => (!drawn || drawn.has(key)) && (key !== FLAT || !this.#withWalls())
+    );
+    // A semicolon between them, as a detail's name may have a comma or an "and" of its own
+    if (without.length)
+      hints.push(loc("Details.Without", { details: without.map(key => loc(`Details.${key}`)).join("; ") }));
     return hints.map(h => `<p class="hint">${esc(h)}</p>`).join("");
   }
 
@@ -1109,6 +1204,21 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.#map && this.#theme) return true;
     ui.notifications.warn(loc("Themes.NoMap"));
     return false;
+  }
+
+  /** Open or close one of the window's panels, which stays so the next time the window opens. */
+  static #onTogglePanel(_event, target) {
+    const panel = target.closest("[data-panel]");
+    const open = !panel.classList.contains("omc-open");
+    panel.classList.toggle("omc-open", open);
+    target.setAttribute("aria-expanded", String(open));
+    panel.querySelector(".omc-panel-body").hidden = !open;
+    game.settings.set(MODULE_ID, "windowPanels", { ...this.#panels(), [panel.dataset.panel]: open }).catch(reportError);
+  }
+
+  /** The grid's button on a map too far or too close: the same offer as when the square is chosen. */
+  static #onFitGrid() {
+    this.#fitSquares().catch(reportError);
   }
 
   static async #onGenerate() {

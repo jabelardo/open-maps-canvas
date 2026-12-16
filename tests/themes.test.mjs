@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MODULE_ID } from "../scripts/constants.mjs";
+import { MODULE_ID, THEMES } from "../scripts/constants.mjs";
 import {
   applyTheme,
   clearThemeCache,
@@ -96,6 +97,56 @@ describe("applyTheme", () => {
     expect(layerIn(themed, "place_label_city").paint["text-halo-color"]).toBe("#ffffff");
   });
 
+  it("gives a layer named by its id that colour over its group's, whichever is written first", () => {
+    for (const colours of [
+      { place: "#111111", place_label_city: "#222222" },
+      { place_label_city: "#222222", place: "#111111" }
+    ]) {
+      expect(layerIn(applyTheme(style(), { colours }), "place_label_city").paint["text-color"]).toBe("#222222");
+    }
+  });
+
+  it("names layers by their ids with *: over their group's colour, and under a layer's own", () => {
+    const themed = applyTheme(style(), { colours: { "place_*": "#222222", place: "#111111" } });
+    expect(layerIn(themed, "place_label_city").paint["text-color"]).toBe("#222222");
+    const own = applyTheme(style(), { colours: { place_label_city: "#444444", "place_*": "#222222" } });
+    expect(layerIn(own, "place_label_city").paint["text-color"]).toBe("#444444");
+  });
+
+  it("reads a pattern's other characters as they are, against the whole id", () => {
+    const themed = applyTheme(style(), { colours: { "place.label*": "#aaaaaa", "label*": "#bbbbbb" } });
+    expect(layerIn(themed, "place_label_city").paint["text-color"]).toBe("#333333");
+  });
+
+  it("gives every name the theme's halo, and a layer with no text none", () => {
+    const themed = applyTheme(style(), { halo: "rgba(0,0,0,0.7)" });
+    expect(layerIn(themed, "place_label_city").paint["text-halo-color"]).toBe("rgba(0,0,0,0.7)");
+    expect(layerIn(themed, "poi_r1").paint["text-halo-color"]).toBeUndefined();
+  });
+
+  it("colours a fill's outline with the fill, and drops a pattern that would be drawn over it", () => {
+    const base = style();
+    layerIn(base, "water").paint["fill-outline-color"] = "#0000ff";
+    const themed = applyTheme(base, { colours: { water: "#123456", landcover: "#654321" } });
+    expect(layerIn(themed, "water").paint["fill-outline-color"]).toBe("#123456");
+    expect(layerIn(themed, "landcover_wood").paint).toEqual({ "fill-color": "#654321" });
+  });
+
+  it("leaves the number on a road's shield as it is, unless the shield is named by its id", () => {
+    const base = style();
+    base.layers.push({
+      id: "highway-shield-non-us",
+      type: "symbol",
+      "source-layer": "transportation_name",
+      layout: { "text-field": "{ref}" },
+      paint: { "text-color": "#000000" }
+    });
+    const themed = applyTheme(base, { colours: { transportation_name: "#eeeeee" } });
+    expect(layerIn(themed, "highway-shield-non-us").paint["text-color"]).toBe("#000000");
+    const own = applyTheme(base, { colours: { "highway-shield-non-us": "#333333" } });
+    expect(layerIn(own, "highway-shield-non-us").paint["text-color"]).toBe("#333333");
+  });
+
   it("leaves a layer a palette cannot colour as it is", () => {
     const themed = applyTheme(style(), { colours: { natural_earth: "#ff0000" } });
     expect(layerIn(themed, "natural_earth").paint).toEqual({ "raster-opacity": 1 });
@@ -128,7 +179,7 @@ describe("applyTheme", () => {
 describe("listThemes", () => {
   it("offers the module's own themes first: OpenFreeMap's styles, with the names on them lightened", async () => {
     const themes = await listThemes();
-    expect(themes.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord"]);
+    expect(themes.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord", "neon"]);
     expect(themes[0]).toMatchObject({ label: "Liberty", source: "builtin", base: LIBERTY });
     expect(themes[0].colours.place).toBe("#4f4f4f");
   });
@@ -179,7 +230,7 @@ describe("listThemes", () => {
   it("has none when the world's themes file cannot be read", async () => {
     game.world = { id: "w1" };
     stubFetch({ [`/worlds/w1/${MODULE_ID}/${WORLD_FILE}`]: 500 });
-    expect((await listThemes()).length).toBe(5);
+    expect((await listThemes()).length).toBe(Object.keys(THEMES).length);
   });
 
   it("keeps the first theme to claim a key", async () => {
@@ -246,6 +297,38 @@ describe("themeFor", () => {
     expect(layerIn(theme.style, "place_label_city").paint["text-color"]).toBe("#4f4f4f");
   });
 
+  it("lays a theme over one of ours whole: its group's colour wins over one ours gave a single layer", async () => {
+    const ours = THEMES.liberty.colours;
+    THEMES.liberty.colours = { ...ours, place_label_city: "#010101" };
+    try {
+      moduleWith([{ key: "chalk", base: "liberty", colours: { place: "#fefefe" } }]);
+      stubFetch({ [LIBERTY]: style() });
+      expect(layerIn((await themeFor("chalk")).style, "place_label_city").paint["text-color"]).toBe("#fefefe");
+      clearThemeCache();
+      expect(layerIn((await themeFor("liberty")).style, "place_label_city").paint["text-color"]).toBe("#010101");
+    } finally {
+      THEMES.liberty.colours = ours;
+    }
+  });
+
+  it("draws Positron, Dark, Fiord and Neon on Liberty's layers, so they show all it shows", async () => {
+    stubFetch({ [LIBERTY]: style() });
+    for (const key of ["positron", "dark", "fiord", "neon"]) {
+      expect((await listThemes()).find(theme => theme.key === key).base).toBe(LIBERTY);
+      expect((await themeFor(key)).style.layers.map(layer => layer.id)).toEqual(style().layers.map(layer => layer.id));
+    }
+  });
+
+  it("keeps the halo of the one of ours a theme is built on, unless the theme has its own", async () => {
+    moduleWith([
+      { key: "ink", base: "dark" },
+      { key: "ember", base: "dark", halo: "#200000" }
+    ]);
+    stubFetch({ [LIBERTY]: style() });
+    expect(layerIn((await themeFor("ink")).style, "place_label_city").paint["text-halo-color"]).toBe(THEMES.dark.halo);
+    expect(layerIn((await themeFor("ember")).style, "place_label_city").paint["text-halo-color"]).toBe("#200000");
+  });
+
   it("gives a style made of the base and the palette", async () => {
     moduleWith([{ key: "parchment", base: "liberty", colours: { water: "#a9c4cc" } }]);
     stubFetch({ [LIBERTY]: style() });
@@ -298,6 +381,29 @@ describe("themeFor", () => {
   });
 });
 
+describe("examples/themes.json", () => {
+  const example = JSON.parse(readFileSync(new URL("../examples/themes.json", import.meta.url), "utf8"));
+
+  it("is read as a world's own file, with nothing in it left out", async () => {
+    game.world = { id: "w1" };
+    stubFetch({ [`/worlds/w1/${MODULE_ID}/${WORLD_FILE}`]: example });
+    const warn = vi.spyOn(console, "warn");
+    const themes = (await listThemes()).filter(theme => theme.source === "world");
+    expect(warn).not.toHaveBeenCalled();
+    expect(themes.map(theme => theme.key)).toEqual(["sepia", "crimson", "carto-positron"]);
+    for (const written of example.themes) {
+      const { key, label, ...rest } = written;
+      expect(themes.find(theme => theme.key === key)).toMatchObject({ label, ...rest });
+    }
+  });
+
+  it("is the Crimson the technical reference walks through", () => {
+    const readme = readFileSync(new URL("../docs/technical.md", import.meta.url), "utf8");
+    const block = readme.match(/```json\n(\{\n {2}"key": "crimson"[\s\S]*?\n\})\n```/);
+    expect(JSON.parse(block[1])).toEqual(example.themes.find(theme => theme.key === "crimson"));
+  });
+});
+
 describe("a theme as a file writes it", () => {
   it("knows a colour MapLibre can read from one it cannot", () => {
     for (const colour of ["#123", "#a1b2c3", "#a1b2c3cc", "rgb(1, 2, 3)", "rgba(1,2,3,0.5)", "hsl(120deg 50% 50%)"])
@@ -336,6 +442,20 @@ describe("a theme as a file writes it", () => {
     expect(said).toContain("layer building left out");
     expect(said).toContain("layer road left out");
     expect(said).toContain("layer rail left out");
+  });
+
+  it("keeps a halo that is a colour, and leaves out one that is not", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    moduleWith([
+      { key: "ink", base: "dark", halo: " rgba(0,0,0,0.5) " },
+      { key: "smudge", base: "dark", halo: "grey-ish", colours: { water: "#123456" } }
+    ]);
+    const themes = await listThemes();
+    expect(themes.find(theme => theme.key === "ink").halo).toBe("rgba(0,0,0,0.5)");
+    const smudge = themes.find(theme => theme.key === "smudge");
+    expect(smudge.colours).toEqual({ water: "#123456" });
+    expect(smudge.halo).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('smudge: halo: "grey-ish" is not a colour'));
   });
 
   it("passes an expression on as it is: only MapLibre can read one", async () => {
@@ -423,6 +543,19 @@ describe("validateTheme", () => {
     stubFetch({ "https://example.org/plain.json": style({ layers: [style().layers[0]] }) });
     const entry = await entryFor("plain", [{ key: "plain", url: "https://example.org/plain.json" }]);
     expect(await validateTheme(entry)).toEqual({ ok: true, buildings: false });
+  });
+
+  it("says which names of a theme no layer has, a pattern that matches no id among them", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const entry = await entryFor("sepia", [
+      { key: "sepia", base: "liberty", colours: { "place_*": "#111111", "road_*": "#222222", parks: "#333333" } }
+    ]);
+    stubFetch({ [LIBERTY]: style() });
+    expect((await validateTheme(entry)).ok).toBe(true);
+    const said = warn.mock.calls.map(call => call[0]).join("\n");
+    expect(said).toContain("sepia: no layer road_*");
+    expect(said).toContain("sepia: no layer parks");
+    expect(said).not.toContain("place_*");
   });
 
   it("has no buildings when the theme hides them", async () => {

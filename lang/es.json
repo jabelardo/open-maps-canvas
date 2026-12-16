@@ -121,6 +121,7 @@
       "Bad": "«{value}» no es una casilla que el módulo entienda, como 1,5 m o 5 ft: la escena queda sin cuadrícula.",
       "TooFar": "Las casillas medirían {px} px en la escena; las fichas necesitan {min} px o más. Acerca el mapa o elige una escena más grande.",
       "TooClose": "Las casillas medirían {px} px en la escena; las fichas necesitan {max} px o menos. Aleja el mapa o elige una escena más pequeña.",
+      "FitClick": "Haz clic para dibujar el mapa a la escala más cercana en que caben.",
       "Fit": {
         "Title": "Casillas para fichas",
         "Content": "Las casillas de {square} medirían {px} px en esta escena, y las fichas necesitan casillas de {min} a {max} px. ¿Dibujar el mapa a la escala de casillas de {fit} px? La escena abarcará {after} de ancho en lugar de {now}."
@@ -137,6 +138,24 @@
       "NoExtras": "Ningún servidor de OpenStreetMap respondió: la escena tiene los muros de sus edificios, sin puertas, tapias ni cercas. Al dibujarla de nuevo se vuelve a preguntar. ({error})",
       "NoBuildings": "Muros: sin edificios",
       "NoBuildingsHint": "Este tema no dibuja edificios, así que la escena no puede tener muros a lo largo de ellos. Un tema que sí los dibuje, como Liberty, da a la escena muros, puertas y cercas."
+    },
+    "Panel": {
+      "Pins": "Pines",
+      "Details": "Detalles del mapa"
+    },
+    "Details": {
+      "poi": "Tiendas, escuelas y paradas",
+      "places": "Nombres de lugares",
+      "streets": "Nombres de calles",
+      "shields": "Números de carreteras",
+      "water": "Nombres de ríos y lagos",
+      "oneway": "Flechas de sentido único",
+      "boundaries": "Fronteras y límites",
+      "buildings3d": "Edificios en 3D",
+      "Hint": "Lo que dibuja el mapa, y con él la imagen de la escena. La escena guarda la elección y se vuelve a dibujar con ella.",
+      "None": "Este tema no lo dibuja.",
+      "Flat": "Se dibujan planos mientras la escena tenga muros: los muros siguen el contorno del edificio en el suelo, y un edificio en 3D tiene el techo dibujado fuera de él.",
+      "Without": "Sin: {details}."
     },
     "Find": {
       "Placeholder": "Buscar un lugar…",

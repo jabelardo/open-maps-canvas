@@ -2,11 +2,11 @@
 // pins), but what it decides before it draws can be asked of it here: which themes it offers, which of them it
 // disables, and which one it shows.
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { DETAILS } from "../scripts/map-details.mjs";
 import { clearThemeCache, WORLD_FILE } from "../scripts/themes.mjs";
 import { installFoundry, MODULE_ID } from "./foundry.mjs";
 
 const LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
-const FIORD = "https://tiles.openfreemap.org/styles/fiord";
 
 let MapDialog;
 
@@ -60,7 +60,7 @@ describe("the window's list of themes", () => {
   it("offers the module's own themes, the first chosen, and reads only the one it shows", async () => {
     const calls = stubFetch({ [LIBERTY]: basemap() });
     const context = await openedOn("liberty");
-    expect(context.styles.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord"]);
+    expect(context.styles.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord", "neon"]);
     expect(context.styles[0]).toMatchObject({ selected: true, disabled: false, label: "Liberty" });
     expect(context.styles.filter(theme => theme.selected)).toHaveLength(1);
     // None of them is checked: only the base of the theme the window shows is read, once
@@ -71,14 +71,14 @@ describe("the window's list of themes", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     stubFetch({ [LIBERTY]: 500 });
     const context = await openedOn("liberty");
-    expect(context.styles).toHaveLength(5);
+    expect(context.styles).toHaveLength(6);
     expect(context.styles[0]).toMatchObject({ selected: true, disabled: false });
     expect(error).toHaveBeenCalled();
   });
 
   it("offers a theme the world brought, and chooses the one the map was left showing", async () => {
     const themes = [{ key: "sepia", label: "Sepia", base: "fiord", colours: { water: "#123456" } }];
-    stubFetch({ ...worldThemes(themes), [FIORD]: basemap() });
+    stubFetch({ ...worldThemes(themes), [LIBERTY]: basemap() });
     const context = await openedOn("sepia");
     expect(context.styles.find(theme => theme.key === "sepia")).toMatchObject({
       selected: true,
@@ -91,7 +91,7 @@ describe("the window's list of themes", () => {
 
   it("reads the world's themes file once as it opens", async () => {
     const themes = [{ key: "sepia", label: "Sepia", base: "fiord", colours: { water: "#123456" } }];
-    const calls = stubFetch({ ...worldThemes(themes), [FIORD]: basemap() });
+    const calls = stubFetch({ ...worldThemes(themes), [LIBERTY]: basemap() });
     await openedOn("sepia");
     expect(calls.filter(url => url.endsWith(WORLD_FILE))).toHaveLength(1);
   });
@@ -112,6 +112,21 @@ describe("the window's list of themes", () => {
     });
     await openedOn("liberty");
     expect(most).toBe(3);
+  });
+
+  it("draws a line in the list between the module's own themes and those a world brings", async () => {
+    const themes = [
+      { key: "sepia", label: "Sepia", base: "liberty", colours: { water: "#123456" } },
+      { key: "ink", label: "Ink", base: "dark" }
+    ];
+    stubFetch({ ...worldThemes(themes), [LIBERTY]: basemap() });
+    const context = await openedOn("liberty");
+    expect(context.styles.filter(theme => theme.separator).map(theme => theme.key)).toEqual(["sepia"]);
+  });
+
+  it("draws no line when the module's own themes are all there is", async () => {
+    stubFetch({ [LIBERTY]: basemap() });
+    expect((await openedOn("liberty")).styles.some(theme => theme.separator)).toBe(false);
   });
 
   it("lists a theme that cannot be drawn, says why, and offers one that can instead", async () => {
@@ -141,5 +156,49 @@ describe("the window's list of themes", () => {
       disabled: false,
       source: "legacy"
     });
+  });
+});
+
+describe("the window's map details", () => {
+  it("offers every detail, without those the last new map was left without", async () => {
+    stubFetch({ [LIBERTY]: basemap() });
+    await game.settings.set(MODULE_ID, "lastView", {
+      styleKey: "liberty",
+      center: [-66.9, 10.5],
+      pageZoom: 12,
+      details: ["poi", "nonsense"]
+    });
+    const context = await new MapDialog()._prepareContext();
+    expect(context.details.map(detail => detail.key)).toEqual(DETAILS.map(detail => detail.key));
+    expect(context.details.filter(detail => !detail.shown).map(detail => detail.key)).toEqual(["poi"]);
+    expect(context.details[0].label).toBe("OMC.Details.poi");
+  });
+
+  it("shows a scene's map without the details it was made without, and all of an older scene's", async () => {
+    stubFetch({ [LIBERTY]: basemap() });
+    const scene = (id, view) => ({
+      id,
+      name: id,
+      width: 3840,
+      height: 2160,
+      flags: { [MODULE_ID]: { setId: null, bounds: { west: 0, south: 0, east: 1, north: 1 }, view } }
+    });
+    const made = scene("made", { styleKey: "liberty", center: [-66.9, 10.5], zoom: 16, details: ["shields"] });
+    const older = scene("older", { styleKey: "liberty", center: [-66.9, 10.5], zoom: 16 });
+    game.scenes = Object.assign([made, older], { get: id => [made, older].find(s => s.id === id) });
+    MapDialog.prototype.render ??= vi.fn();
+    const hidden = async s => {
+      const context = await MapDialog.open({ scene: s })._prepareContext();
+      return context.details.filter(detail => !detail.shown).map(detail => detail.key);
+    };
+    expect(await hidden(made)).toEqual(["shields"]);
+    expect(await hidden(older)).toEqual([]);
+  });
+
+  it("opens its panels as the GM left them, and both the first time", async () => {
+    stubFetch({ [LIBERTY]: basemap() });
+    expect((await openedOn("liberty")).panels).toEqual({ pins: true, details: true });
+    await game.settings.set(MODULE_ID, "windowPanels", { details: false });
+    expect((await openedOn("liberty")).panels).toEqual({ pins: true, details: false });
   });
 });

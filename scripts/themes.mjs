@@ -1,9 +1,9 @@
 // Map themes: the styles the map window offers, and the ones a world or a module brings. A theme is either the
 // URL of a MapLibre style, or a palette over the layers of a base style, applied here and handed to MapLibre as
-// a style object. The themes built in are the module's own: one of OpenFreeMap's styles each, with that style's
-// faults corrected as it is read (style-fixes.mjs) and the names on the map set in a lighter colour. Themes come
-// from those, the flags of the active modules, and the world's own themes.json, in that order: the first to claim
-// a key wins it.
+// a style object. The themes built in are the module's own: palettes over OpenFreeMap's Liberty and Bright, with
+// those styles' faults corrected as they are read (style-fixes.mjs) and the names on the map set in a lighter
+// colour. Themes come from those, the flags of the active modules, and the world's own themes.json, in that order:
+// the first to claim a key wins it.
 import { loc, MODULE_ID, THEMES } from "./constants.mjs";
 import { fixStyle } from "./style-fixes.mjs";
 
@@ -78,24 +78,58 @@ function keysOf(layer) {
   return layer["source-layer"] ? [layer.id, layer["source-layer"]] : [layer.id];
 }
 
+/** The layers that write a road's number on its shield, as OpenMapTiles styles name them. */
+const SHIELD = /shield/;
+
+/** A key with `*` in it names layers by their ids, as `*_casing` names every casing: `*` stands for any text. */
+function patternOf(key) {
+  const text = key.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*");
+  return new RegExp(`^${text}$`);
+}
+
 /**
- * Apply a theme to a base style: every layer whose id, or whose source-layer, is a key of `colours` gets that
- * colour, of `hide` is not drawn, and of `layers` gets its paint and layout as written. The base is not touched.
+ * The colour a palette gives a layer, if any: its group's, then that of a pattern its id matches, then its own id's,
+ * each more particular than the one before and taking its place.
+ */
+function colourFor(layer, colours, patterns) {
+  // A road's number is written on its shield, an image no palette colours: a group's colour leaves it as it is
+  const group = layer["source-layer"] && !SHIELD.test(layer.id) ? layer["source-layer"] : null;
+  let colour = group ? colours[group] : undefined;
+  for (const [pattern, value] of patterns) if (pattern.test(layer.id)) colour = value;
+  return colours[layer.id] ?? colour;
+}
+
+/**
+ * Apply a theme to a base style. A layer whose group (source-layer), id, or a pattern of ids is a key of `colours`
+ * gets that colour, the most particular key winning: on a fill, the outline is coloured too and a pattern gives way
+ * to it. `halo` is the halo of every name, a layer of `hide` is not drawn, and one of `layers` gets its paint and
+ * layout as written, last. The base is not touched.
  * @param {object} base  a MapLibre style, as fetched
- * @param {object} theme  {colours, layers, hide}
+ * @param {object} theme  {colours, halo, layers, hide}
  * @returns {object}  a style to hand to MapLibre
  */
 export function applyTheme(base, theme) {
   const style = foundry.utils.deepClone(base);
   const colours = theme.colours ?? {};
+  const patterns = Object.entries(colours)
+    .filter(([key]) => key.includes("*"))
+    .map(([key, value]) => [patternOf(key), value]);
   const written = theme.layers ?? {};
   const hidden = new Set(theme.hide ?? []);
   for (const layer of style.layers ?? []) {
-    for (const key of keysOf(layer)) {
-      const property = COLOUR_BY_TYPE[layer.type];
-      if (property && typeof colours[key] === "string") layer.paint = { ...layer.paint, [property]: colours[key] };
-      if (hidden.has(key)) layer.layout = { ...layer.layout, visibility: "none" };
+    const property = COLOUR_BY_TYPE[layer.type];
+    const colour = property && colourFor(layer, colours, patterns);
+    if (typeof colour === "string") {
+      layer.paint = { ...layer.paint, [property]: colour };
+      // A fill is its colour: an outline of the old palette, or a pattern drawn over it, would undo it
+      if (layer.type === "fill") {
+        if (layer.paint["fill-outline-color"] !== undefined) layer.paint["fill-outline-color"] = colour;
+        delete layer.paint["fill-pattern"];
+      }
     }
+    if (theme.halo && layer.type === "symbol" && layer.layout?.["text-field"] !== undefined)
+      layer.paint = { ...layer.paint, "text-halo-color": theme.halo };
+    if (keysOf(layer).some(key => hidden.has(key))) layer.layout = { ...layer.layout, visibility: "none" };
     // What a theme writes for a layer itself is applied last, so it has the last word
     const over = written[layer.id];
     if (over?.paint) layer.paint = { ...layer.paint, ...over.paint };
@@ -108,8 +142,10 @@ export function applyTheme(base, theme) {
 function unmatched(theme, style) {
   const keys = new Set();
   for (const layer of style.layers ?? []) for (const key of keysOf(layer)) keys.add(key);
+  const ids = (style.layers ?? []).map(layer => layer.id);
+  const named = key => (key.includes("*") ? ids.some(id => patternOf(key).test(id)) : keys.has(key));
   return [
-    ...Object.keys(theme.colours ?? {}).filter(k => !keys.has(k)),
+    ...Object.keys(theme.colours ?? {}).filter(k => !named(k)),
     ...(theme.hide ?? []).filter(k => !keys.has(k)),
     ...Object.keys(theme.layers ?? {}).filter(k => !keys.has(k))
   ];
@@ -225,6 +261,10 @@ function normalize(raw, source, module = null) {
   if (!url && !THEMES[base] && !ABSOLUTE.test(base)) return drop(key, `${base} is no style of this module`);
   const colours = coloursOf(raw.colours, key);
   const layers = layersOf(raw.layers, key);
+  const halo =
+    raw.halo === undefined || isColour(raw.halo)
+      ? raw.halo
+      : drop(`${key}: halo`, `${JSON.stringify(raw.halo)} is not a colour`);
   return {
     key,
     label: String(raw.label ?? raw.key),
@@ -233,6 +273,7 @@ function normalize(raw, source, module = null) {
     ...(url ? { url } : {}),
     ...(base ? { base } : {}),
     ...(colours ? { colours } : {}),
+    ...(halo ? { halo: halo.trim() } : {}),
     ...(layers ? { layers } : {}),
     ...(Array.isArray(raw.hide) ? { hide: raw.hide.map(String) } : {}),
     ...(raw.attribution ? { attribution: String(raw.attribution) } : {})
@@ -256,6 +297,7 @@ function builtinThemes() {
     source: "builtin",
     base: theme.base,
     ...(theme.colours ? { colours: theme.colours } : {}),
+    ...(theme.halo ? { halo: theme.halo } : {}),
     ...(theme.layers ? { layers: theme.layers } : {}),
     ...(theme.hide ? { hide: theme.hide } : {})
   }));
@@ -369,19 +411,6 @@ export function hasBuildings(style) {
   );
 }
 
-/** A theme of the module's own, with a theme built on it laid over it: a base named after one of ours keeps its
- *  look, and the theme on top changes what it names. */
-function over(ours, entry) {
-  if (!ours) return entry;
-  return {
-    ...ours,
-    ...entry,
-    colours: { ...ours.colours, ...entry.colours },
-    layers: { ...ours.layers, ...entry.layers },
-    hide: [...(ours.hide ?? []), ...(entry.hide ?? [])]
-  };
-}
-
 /**
  * What MapLibre is given for a theme: the URL of a style, or a style made of the base and the palette; with the
  * credit the theme adds to the scene's, and whether it draws buildings, which a scene needs for walls.
@@ -400,8 +429,11 @@ export async function themeFor(key, themes = null) {
     const buildings = await fetchStyle(entry.url).then(hasBuildings, () => true);
     return { ...about, style: entry.url, buildings };
   }
+  // A theme built on one of ours is laid over it, whole: what the theme writes has the last word, even a group's
+  // colour over one that ours gave a single layer of that group
   const ours = THEMES[entry.base];
-  const style = applyTheme(await fetchStyle(baseUrl(entry)), over(ours, entry));
+  const base = await fetchStyle(baseUrl(entry));
+  const style = applyTheme(ours ? applyTheme(base, ours) : base, entry);
   return { ...about, style, buildings: hasBuildings(style) };
 }
 

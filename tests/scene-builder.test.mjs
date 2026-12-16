@@ -3,6 +3,7 @@ import { metresPerPixel, pageBounds } from "../scripts/geo.mjs";
 import { squarePixels } from "../scripts/grid.mjs";
 import {
   chosenSquare,
+  creditInk,
   creditLine,
   gridChanges,
   scaleChanged,
@@ -119,6 +120,28 @@ describe("gridChanges", () => {
     expect(Object.keys(changes)).toEqual(["grid.distance", "grid.units"]);
     expect(changes["grid.distance"]).toBeCloseTo(metresPerPixel(closer, 3840) * 50, 1);
     expect(gridChanges({ ...base, bounds: CENTRO, had: undefined, squares: null })).toEqual({});
+  });
+});
+
+/** RGBA pixels of one colour, as getImageData gives them. */
+const pixelsOf = (r, g, b, count = 4) => Uint8ClampedArray.from({ length: count * 4 }, (_, i) => [r, g, b, 255][i % 4]);
+
+describe("creditInk", () => {
+  it("is light, on a dark halo, over a dark map", () => {
+    const ink = creditInk(pixelsOf(36, 27, 27));
+    expect(ink.text).toMatch(/^rgba\(255,255,255,/);
+    expect(ink.halo).toMatch(/^rgba\(0,0,0,/);
+  });
+
+  it("is dark, on a light halo, over a light map", () => {
+    const ink = creditInk(pixelsOf(242, 239, 233));
+    expect(ink.text).toMatch(/^rgba\(0,0,0,/);
+    expect(ink.halo).toMatch(/^rgba\(255,255,255,/);
+  });
+
+  it("weighs green as the eye does: a pure green is light, a pure blue dark", () => {
+    expect(creditInk(pixelsOf(0, 255, 0)).text).toMatch(/^rgba\(0,0,0,/);
+    expect(creditInk(pixelsOf(0, 0, 255)).text).toMatch(/^rgba\(255,255,255,/);
   });
 });
 

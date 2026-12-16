@@ -17,6 +17,39 @@
       "hide": ["aeroway"]
     },
     {
+      "key": "crimson",
+      "label": "Crimson",
+      "base": "dark",
+      "colours": {
+        "water": "#8a1c1c",
+        "waterway": "#8a1c1c",
+        "landcover": "#3a0b0b",
+        "park": "#4a1212",
+        "landuse": "#170f0f",
+        "building": "#2a1d1d",
+        "aeroway": "#3a1c1c",
+        "transportation": "#6a3030",
+        "*_casing": "#4a2222",
+        "*_rail*": "#5a2a2a",
+        "place": "#f4ecec",
+        "label_city": "#ff5a4e",
+        "label_city_capital": "#ff5a4e",
+        "transportation_name": "#ecd6d6",
+        "poi": "#e0c4c4",
+        "water_name": "#ffc8c0",
+        "waterway_line_label": "#ffc8c0"
+      },
+      "halo": "rgba(23, 15, 15, 0.8)",
+      "layers": {
+        "background": {
+          "paint": {
+            "background-color": ["interpolate", ["linear"], ["zoom"], 10, "#3a0b0b", 12, "#170f0f"]
+          }
+        }
+      },
+      "hide": ["boundary", "road_one_way_arrow", "road_one_way_arrow_opposite"]
+    },
+    {
       "key": "carto-positron",
       "label": "Carto Positron",
       "url": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
