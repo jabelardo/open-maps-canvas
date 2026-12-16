@@ -7,6 +7,25 @@ import { clearThemeCache, WORLD_FILE } from "../scripts/themes.mjs";
 import { installFoundry, MODULE_ID } from "./foundry.mjs";
 
 const LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
+const OHM_HISTORICAL = `/modules/${MODULE_ID}/styles/ohm/historical.json`;
+
+/** An OpenHistoricalMap style with the layers the window needs. */
+function ohmBasemap() {
+  return {
+    version: 8,
+    sources: {
+      ohm: {
+        type: "vector",
+        tiles: ["https://vtiles.openhistoricalmap.org/maps/ohm/{z}/{x}/{y}.pbf"],
+        attribution: '<a href="https://www.openhistoricalmap.org/copyright">OpenHistoricalMap</a>'
+      }
+    },
+    layers: [
+      { id: "background", type: "background" },
+      { id: "buildings_flat", type: "fill", "source-layer": "buildings" }
+    ]
+  };
+}
 
 let MapDialog;
 
@@ -156,6 +175,37 @@ describe("the window's list of themes", () => {
       disabled: false,
       source: "legacy"
     });
+  });
+
+  it("offers the OHM themes only when a date is set, keeping the date in the context", async () => {
+    stubFetch({ [OHM_HISTORICAL]: ohmBasemap() });
+    await game.settings.set(MODULE_ID, "lastView", {
+      styleKey: "historical",
+      center: [-66.9, 10.5],
+      pageZoom: 12,
+      date: "1500"
+    });
+    const context = await new MapDialog()._prepareContext();
+    expect(context.styles.map(theme => theme.key)).toEqual(["historical", "railway", "japanese-scroll", "woodblock"]);
+    expect(context.styles.find(theme => theme.key === "historical")).toMatchObject({
+      selected: true,
+      disabled: false,
+      dated: true
+    });
+    expect(context.date).toBe("1500");
+  });
+
+  it("ignores a saved date that is invalid or in the future, showing the modern themes instead", async () => {
+    stubFetch({ [LIBERTY]: basemap() });
+    await game.settings.set(MODULE_ID, "lastView", {
+      styleKey: "liberty",
+      center: [-66.9, 10.5],
+      pageZoom: 12,
+      date: "2999"
+    });
+    const context = await new MapDialog()._prepareContext();
+    expect(context.date).toBe("");
+    expect(context.styles.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord", "neon"]);
   });
 });
 

@@ -1,8 +1,9 @@
 // The details a map draws over its ground, roads and buildings: names, icons, arrows, and buildings in 3D. The GM can
 // leave any of them out of a scene, in the map window, and the scene keeps the choice (flags view.details), so it is
-// drawn again without them. A detail is found by the group its layers are drawn from, as every OpenMapTiles style
-// names them, so the details work for any theme drawn from those tiles; one that no layer of a theme draws is not
-// offered with it. A detail left out has its layers hidden, except buildings in 3D, which are drawn flat instead.
+// drawn again without them. A detail is found by the group its layers are drawn from, as OpenMapTiles and
+// OpenHistoricalMap styles name them, so the details work for any theme drawn from those tiles; one that no layer of
+// a theme draws is not offered with it. A detail left out has its layers hidden, except buildings in 3D, which are
+// drawn flat instead.
 
 /** The layers that write a road's number on its shield, as OpenMapTiles styles name them. */
 const SHIELD = /shield/;
@@ -13,22 +14,35 @@ export const FLAT = "buildings3d";
 
 const group = layer => layer["source-layer"];
 const writes = layer => layer.type === "symbol";
+const POI = [
+  "poi",
+  "aerodrome_label",
+  "buildings_points_centroids",
+  "landuse_points_centroids",
+  "amenity_points_centroids",
+  "other_points_centroids",
+  "transport_points_centroids"
+];
+const PLACES = ["place", "place_points_centroids", "land_ohm_centroids"];
+const STREETS = ["transportation_name", "transport_lines"];
+const WATER = ["water_name", "waterway", "water_areas_centroids", "water_lines"];
+const BOUNDARIES = ["boundary", "land_ohm_lines"];
 
 /** The details, in the order the window lists them, each with the layers that draw it. */
 export const DETAILS = [
-  { key: "poi", draws: layer => group(layer) === "poi" || group(layer) === "aerodrome_label" },
-  { key: "places", draws: layer => group(layer) === "place" },
+  { key: "poi", draws: layer => POI.includes(group(layer)) },
+  { key: "places", draws: layer => PLACES.includes(group(layer)) },
   {
     key: "streets",
-    draws: layer => writes(layer) && group(layer) === "transportation_name" && !SHIELD.test(layer.id)
+    draws: layer => writes(layer) && STREETS.includes(group(layer)) && !SHIELD.test(layer.id)
   },
   {
     key: "shields",
     draws: layer => writes(layer) && group(layer) === "transportation_name" && SHIELD.test(layer.id)
   },
-  { key: "water", draws: layer => writes(layer) && (group(layer) === "water_name" || group(layer) === "waterway") },
+  { key: "water", draws: layer => writes(layer) && WATER.includes(group(layer)) },
   { key: "oneway", draws: layer => writes(layer) && ONE_WAY.test(layer.id) },
-  { key: "boundaries", draws: layer => group(layer) === "boundary" },
+  { key: "boundaries", draws: layer => BOUNDARIES.includes(group(layer)) },
   { key: FLAT, draws: layer => layer.type === "fill-extrusion" && group(layer) === "building" }
 ];
 

@@ -69,6 +69,34 @@ describe("the details of a map", () => {
     expect(detailLayers(style)[0].keys).toEqual(["oneway"]);
   });
 
+  it("finds the details of an OpenHistoricalMap style by its source-layer groups", () => {
+    const layer = (id, type, group) => ({ id, type, "source-layer": group });
+    const style = {
+      layers: [
+        layer("background", "background", undefined),
+        layer("buildings_flat", "fill", "buildings"),
+        layer("road_labels_z14", "symbol", "transport_lines"),
+        layer("water_areas_labels_z12", "symbol", "water_areas_centroids"),
+        layer("water_lines_labels", "symbol", "water_lines"),
+        layer("points_of_interest_buildings", "symbol", "buildings_points_centroids"),
+        layer("city_labels_z11", "symbol", "place_points_centroids"),
+        layer("state_points_labels_centroids", "symbol", "land_ohm_centroids"),
+        layer("admin_country_lines_z10", "line", "land_ohm_lines"),
+        layer("transport_lines_motorway", "line", "transport_lines")
+      ]
+    };
+    const byId = Object.fromEntries(detailLayers(style).map(entry => [entry.id, entry.keys]));
+    expect(byId).toEqual({
+      road_labels_z14: ["streets"],
+      water_areas_labels_z12: ["water"],
+      water_lines_labels: ["water"],
+      points_of_interest_buildings: ["poi"],
+      city_labels_z11: ["places"],
+      state_points_labels_centroids: ["places"],
+      admin_country_lines_z10: ["boundaries"]
+    });
+  });
+
   it("offers the details a theme draws, and not one it hides or has no layer for", () => {
     const style = liberty();
     style.layers.find(layer => layer.id === "poi_r1").layout = { visibility: "none" };

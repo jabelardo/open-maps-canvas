@@ -178,6 +178,9 @@
 .open-maps-canvas .omc-walls {
   white-space: nowrap;
 }
+.open-maps-canvas .omc-date input {
+  width: 7.5em;
+}
 .open-maps-canvas .omc-grid {
   display: flex;
   align-items: center;

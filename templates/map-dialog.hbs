@@ -54,6 +54,11 @@
             {{#each styles}}{{#if this.separator}}<hr>{{/if}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}} {{#if this.disabled}}disabled title="{{this.reason}}"{{/if}}>{{this.label}}</option>{{/each}}
           </select>
         </label>
+        <label class="omc-date">{{localize "OMC.Date.Label"}}
+          <input type="text" name="date" autocomplete="off" spellcheck="false" value="{{date}}"
+            placeholder="{{localize "OMC.Date.Placeholder"}}" title="{{localize "OMC.Date.Hint"}}"
+            data-tooltip="{{localize "OMC.Date.Hint"}}" data-tooltip-direction="DOWN">
+        </label>
         <label>{{localize "OMC.Size"}}
           <select name="size">
             {{#each sizes}}<option value="{{this.key}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}

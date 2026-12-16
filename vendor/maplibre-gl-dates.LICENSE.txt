@@ -1,0 +1,7 @@
+@openhistoricalmap/maplibre-gl-dates 2.0.0
+Upstream: https://github.com/OpenHistoricalMap/maplibre-gl-dates
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+Modification: the final block that patched window.maplibregl.Map.prototype or assigned
+module.exports was replaced with ES module exports, so the module imports its functions
+directly without adding page globals or patching Map.prototype. No other change.

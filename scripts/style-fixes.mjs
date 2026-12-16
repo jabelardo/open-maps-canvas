@@ -44,7 +44,7 @@ function conditionsOf(filter) {
  * stops at the first condition that does not hold. A filter already checked, by its author or by this, is left
  * as it is.
  */
-function guarded(filter) {
+export function guardFilter(filter) {
   const conditions = conditionsOf(filter);
   const checked = new Set(conditions.filter(c => c[0] === "has" && typeof c[1] === "string").map(c => c[1]));
   const needed = [];
@@ -84,7 +84,7 @@ function asksForMissing(node) {
 export function fixStyle(style) {
   if (!drawnWithOpenFreeMapSprite(style)) return style;
   for (const layer of style.layers ?? []) {
-    if (layer.filter) layer.filter = guarded(layer.filter);
+    if (layer.filter) layer.filter = guardFilter(layer.filter);
     for (const [where, key] of [
       [layer.paint, "fill-pattern"],
       [layer.paint, "line-pattern"],

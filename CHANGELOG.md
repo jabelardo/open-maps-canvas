@@ -3,6 +3,27 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Historical maps**: an optional **Date** field in the map window draws OpenHistoricalMap data at that date in four
+  ported themes — **Historical**, **Railway**, **Japanese Scroll** and **Woodblock** — adapted from OHM's CC0 map
+  styles with their sprite, filter, stale-layer and credit faults fixed. A date is a year, year-month or full date,
+  with negative years for BCE (`-500` is 501 BCE); malformed and future dates are rejected. The OHM themes and date
+  filter appear only while a date is set; without one the map window and scenes behave as before. Historical scenes
+  keep their date and draw walls only from buildings standing at that date, without modern OpenStreetMap doors,
+  fences and garden walls. `date` is on `createMapScene` and `regenerateScene`; `themes.themeFor` reports `dated`.
+- The module's map details understand OHM's source-layer groups, and the OHM sources carry the credits their
+  TileJSONs publish (OpenHistoricalMap, Natural Earth and OpenStreetMap contributors).
+
+### Changed
+
+- MapLibre GL JS is updated to 5.24.2 (still the classic-script build in `vendor/`), with the WebGL context options
+  moved under `canvasContextAttributes` and the wall tile coordinates read from MapLibre 5.24's feature shape.
+- The OpenHistoricalMap `maplibre-gl-dates` plugin is vendored as an ES module in `vendor/maplibre-gl-dates.mjs`
+  (CC0, final block adapted to exports) and used only for dated maps.
+
 ## 0.6.0 - 2026-12-16
 
 ### Added

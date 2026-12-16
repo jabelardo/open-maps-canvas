@@ -17,6 +17,7 @@ import {
   systemSquare
 } from "./grid.mjs";
 import { applyDetails, detailLayers, keptDetails, leftOut } from "./map-details.mjs";
+import { applyDateToMap, buildingDateFilter, isOhmStyle } from "./ohm.mjs";
 import { fetchExtras, sceneWalls } from "./osm-extras.mjs";
 import { slugify } from "./pin-sets.mjs";
 import { isStyleError } from "./themes.mjs";
@@ -97,11 +98,13 @@ function drawCredit(ctx, credit, width, height) {
 /**
  * Render a map view off screen. The view is laid out as a 1920 × 1080 page, whatever the size of the image,
  * so names and roads keep the weight they have on a screen.
- * @param {object} view  {style, center: [lng, lat], zoom, width, height, walls, attribution, details}; zoom is for
- *   a 1920 px wide page; attribution is the theme's credit, added to the map's; details, the keys of the details
- *   left out of the map (map-details.mjs)
- * @returns {Promise<{blob: Blob, bounds: object, tiles: object[]|null}>}  tiles: the outlines of the buildings,
- *   when walls are asked for and the map is small enough for them
+ * @param {object} view  {style, center: [lng, lat], zoom, width, height, walls, attribution, details, date}; zoom is
+ *   for a 1920 px wide page; attribution is the theme's credit, added to the map's; details, the keys of the details
+ *   left out of the map (map-details.mjs); date, for an OHM style
+ * @param {boolean} [view.inheritDate]  whether the date came from a scene rather than this call: a date inherited
+ *   by a modern style is dropped instead of refused
+ * @returns {Promise<{blob: Blob, bounds: object, tiles: object[]|null, dated: boolean}>}  tiles: the outlines of
+ *   the buildings, when walls are asked for and the map is small enough for them; dated: whether the style is OHM's
  */
 export async function renderMapImage({
   style,
@@ -111,7 +114,9 @@ export async function renderMapImage({
   height,
   walls = false,
   attribution = null,
-  details = []
+  details = [],
+  date = null,
+  inheritDate = false
 }) {
   const holder = document.createElement("div");
   holder.style.cssText =
@@ -128,21 +133,37 @@ export async function renderMapImage({
       interactive: false,
       attributionControl: false,
       fadeDuration: 0,
-      preserveDrawingBuffer: true,
+      canvasContextAttributes: { preserveDrawingBuffer: true },
       pixelRatio: width / BASE_WIDTH
     });
-    // The details left out, as soon as the style is there to leave them out of: the map is idle only once it has
-    // drawn the style as they leave it
+    // The details left out and the date are applied as soon as the style is there, before the map can be idle:
+    // the map is idle only once it has drawn the style as they leave it
     const left = leftOut(details, { walls });
-    if (left.size) map.once("style.load", () => applyDetails(map, detailLayers(map.getStyle()), left));
+    const when = date || null;
+    let datedStyle = false;
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("The map took too long to load.")), 90000);
+      const fail = err => {
+        clearTimeout(timer);
+        reject(err);
+      };
       map.on("error", event => {
         console.warn(`${MODULE_ID} |`, event.error ?? event);
         // A style MapLibre refuses never loads: there is no point waiting for it
         if (!isStyleError(event.error)) return;
-        clearTimeout(timer);
-        reject(new Error(loc("Themes.StyleError", { error: event.error.message })));
+        fail(new Error(loc("Themes.StyleError", { error: event.error.message })));
+      });
+      map.once("style.load", () => {
+        const loaded = map.getStyle();
+        datedStyle = isOhmStyle(loaded);
+        if (datedStyle && !when) return fail(new Error(loc("Date.Needed")));
+        if (!datedStyle && when && !inheritDate) return fail(new Error(loc("Date.Modern")));
+        try {
+          if (datedStyle) applyDateToMap(map, when);
+        } catch (err) {
+          return fail(err);
+        }
+        if (left.size) applyDetails(map, detailLayers(loaded), left);
       });
       map.once("idle", () => {
         clearTimeout(timer);
@@ -155,7 +176,8 @@ export async function renderMapImage({
 
     // The window offers walls only for small maps; this one may have been measured a little differently
     let tiles = null;
-    if (walls && wallsAllowed(bounds, 1.05)) tiles = buildingTiles(map);
+    if (walls && wallsAllowed(bounds, 1.05))
+      tiles = buildingTiles(map, { filter: datedStyle ? buildingDateFilter() : null });
     else if (walls) console.warn(`${MODULE_ID} | no walls: the map is too large for them`);
 
     const out = document.createElement("canvas");
@@ -168,7 +190,7 @@ export async function renderMapImage({
 
     const blob = await new Promise(resolve => out.toBlob(resolve, "image/webp", 0.9));
     if (!blob) throw new Error("The map image could not be written.");
-    return { blob, bounds, tiles };
+    return { blob, bounds, tiles, dated: datedStyle };
   } finally {
     map?.remove();
     holder.remove();
@@ -290,11 +312,12 @@ function warnNoExtras(warning) {
 /**
  * Make a scene of a map view. With `walls`, and a map small enough for them, the buildings get walls, which block
  * sight, and the scene gets OpenStreetMap's doors, garden walls and fences: the scene has token vision, and is lit
- * all over. With `grid: "square"`, it gets squares for tokens, of `square` ("2 m", or {distance, units}; the game
- * system's when left out), and the map is drawn a little closer or farther, so that a square is a whole number of
- * pixels.
+ * all over. A dated style (OpenHistoricalMap) needs `date` and gets walls only from its buildings at that date,
+ * with no modern OpenStreetMap extras. With `grid: "square"`, it gets squares for tokens, of `square` ("2 m", or
+ * {distance, units}; the game system's when left out), and the map is drawn a little closer or farther, so that a
+ * square is a whole number of pixels.
  * @param {object} options  {name, setId, styleKey, style, center, zoom, width, height, walls, grid, square,
- *   attribution, details}
+ *   attribution, details, date}
  * @returns {Promise<Scene>}
  */
 export async function createMapScene({
@@ -310,15 +333,27 @@ export async function createMapScene({
   grid = "none",
   square = null,
   attribution = null,
-  details = []
+  details = [],
+  date = null
 }) {
   const chosen = chosenSquare(square);
   const kept = keptDetails(details);
   const squares = squaresFor(grid, center, zoom, width, chosen ?? systemSquare());
   if (squares) zoom = squares.zoom;
   const expected = pageBounds(center, zoom, BASE_WIDTH, BASE_HEIGHT);
-  const job = walls && wallsAllowed(expected, 1.05) ? extrasFor(expected, null) : null;
-  const rendered = await renderMapImage({ style, center, zoom, width, height, walls, attribution, details: kept });
+  const when = date || null;
+  const job = walls && wallsAllowed(expected, 1.05) && !when ? extrasFor(expected, null) : null;
+  const rendered = await renderMapImage({
+    style,
+    center,
+    zoom,
+    width,
+    height,
+    walls,
+    attribution,
+    details: kept,
+    date: when
+  });
   const { blob, bounds } = rendered;
   const made = await mapWalls(rendered, job, { width, height });
   const withWalls = !!made.walls;
@@ -346,7 +381,8 @@ export async function createMapScene({
           grid: squares ? "square" : "none",
           square: keptSquare(squares?.square ?? chosen),
           attribution,
-          details: kept
+          details: kept,
+          ...(rendered.dated ? { date: when } : {})
         },
         osm: made.osm
       }
@@ -383,12 +419,13 @@ async function setBackground(scene, src) {
  * the grid.
  * @param {Scene} scene
  * @param {object} [changes]  {setId, styleKey, style, center, zoom, width, height, walls, grid, square,
- *   attribution, details}
+ *   attribution, details, date}
  * @returns {Promise<Scene>}
  */
 export async function regenerateScene(scene, { setId, ...changes } = {}) {
   const flags = scene.flags?.[MODULE_ID];
   if (!flags?.bounds && !flags?.view) throw new Error("This scene was not made by Open Maps Canvas.");
+  const explicitDate = Object.hasOwn(changes, "date");
   const view = { width: scene.width, height: scene.height, ...flags.view, ...changes };
   if (!view.style || !view.center || !Number.isFinite(view.zoom)) {
     throw new Error("The scene has no map view to draw again: open it in the map window.");
@@ -399,9 +436,10 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
   if (squares) view.zoom = squares.zoom;
   view.square = keptSquare(squares?.square ?? chosen);
   view.details = keptDetails(view.details);
+  const requested = view.date || null;
   const expected = pageBounds(view.center, view.zoom, BASE_WIDTH, BASE_HEIGHT);
-  const job = view.walls && wallsAllowed(expected, 1.05) ? extrasFor(expected, flags.osm) : null;
-  const rendered = await renderMapImage(view);
+  const job = view.walls && wallsAllowed(expected, 1.05) && !requested ? extrasFor(expected, flags.osm) : null;
+  const rendered = await renderMapImage({ ...view, date: requested, inheritDate: !explicitDate });
   const { blob, bounds } = rendered;
   const made = await mapWalls(rendered, job, {
     width: view.width,
@@ -412,6 +450,8 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
   const src = await uploadImage(blob, scene.name);
   await setBackground(scene, src);
 
+  if (rendered.dated) view.date = requested;
+  else delete view.date;
   view.walls = !!made.walls;
   const update = {
     width: view.width,
@@ -430,8 +470,9 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
       size: scene.grid?.size
     })
   };
-  // Kept when the scene has no walls now, for when it has them again
-  if (made.osm) update[`flags.${MODULE_ID}.osm`] = made.osm;
+  // Kept when the scene has no walls now, for when it has them again; a dated scene has no modern extras
+  if (rendered.dated) update[`flags.${MODULE_ID}.osm`] = null;
+  else if (made.osm) update[`flags.${MODULE_ID}.osm`] = made.osm;
   if (setId !== undefined) update[`flags.${MODULE_ID}.setId`] = setId ?? null;
   await scene.update(update);
   // After the update, so that the walls are placed on the scene's new size

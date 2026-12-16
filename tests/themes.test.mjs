@@ -13,6 +13,32 @@ import {
 } from "../scripts/themes.mjs";
 
 const LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
+const OHM_HISTORICAL = `/modules/${MODULE_ID}/styles/ohm/historical.json`;
+
+/** An OpenHistoricalMap style with the layers the theme tests need: buildings, the hillshade and a place label. */
+function ohmStyle(over = {}) {
+  return {
+    version: 8,
+    sources: {
+      ohm: {
+        type: "vector",
+        tiles: ["https://vtiles.openhistoricalmap.org/maps/ohm/{z}/{x}/{y}.pbf"],
+        attribution: '<a href="https://www.openhistoricalmap.org/copyright">OpenHistoricalMap</a>'
+      },
+      ohm_landcover_hillshade: {
+        type: "raster",
+        tiles: ["https://static-tiles.openhistoricalmap.org/{z}/{x}/{y}.png"]
+      }
+    },
+    layers: [
+      { id: "background", type: "background", paint: { "background-color": "#f8f4f0" } },
+      { id: "buildings_flat", type: "fill", "source-layer": "buildings", paint: { "fill-color": "#d9d0c9" } },
+      { id: "ohm_landcover_hillshade", type: "raster", source: "ohm_landcover_hillshade" },
+      { id: "city_labels_z11", type: "symbol", "source-layer": "place_points_centroids" }
+    ],
+    ...over
+  };
+}
 
 /** A style with the layers a theme may name, one a palette cannot colour, and the three faults the module
  *  corrects in OpenFreeMap's styles. */
@@ -179,9 +205,27 @@ describe("applyTheme", () => {
 describe("listThemes", () => {
   it("offers the module's own themes first: OpenFreeMap's styles, with the names on them lightened", async () => {
     const themes = await listThemes();
-    expect(themes.map(theme => theme.key)).toEqual(["liberty", "bright", "positron", "dark", "fiord", "neon"]);
+    expect(themes.map(theme => theme.key)).toEqual([
+      "liberty",
+      "bright",
+      "positron",
+      "dark",
+      "fiord",
+      "neon",
+      "historical",
+      "railway",
+      "japanese-scroll",
+      "woodblock"
+    ]);
     expect(themes[0]).toMatchObject({ label: "Liberty", source: "builtin", base: LIBERTY });
     expect(themes[0].colours.place).toBe("#4f4f4f");
+    expect(themes.find(theme => theme.key === "historical")).toMatchObject({
+      label: "Historical",
+      source: "builtin",
+      dated: true,
+      base: "styles/ohm/historical.json",
+      hide: ["ohm_landcover_hillshade"]
+    });
   });
 
   it("reads the themes of an active module, a url inside it from the module", async () => {
@@ -379,6 +423,38 @@ describe("themeFor", () => {
     await themeFor("liberty", themes);
     expect(calls).toEqual([LIBERTY]);
   });
+
+  it("resolves a ported OHM theme from the module's own path, dated, with its hillshade hidden", async () => {
+    const calls = stubFetch({ [OHM_HISTORICAL]: ohmStyle() });
+    const theme = await themeFor("historical");
+    expect(calls).toEqual([OHM_HISTORICAL]);
+    expect(theme).toMatchObject({ key: "historical", dated: true, buildings: true });
+    expect(layerIn(theme.style, "ohm_landcover_hillshade").layout).toEqual({ visibility: "none" });
+    expect(layerIn(theme.style, "buildings_flat")).toBeTruthy();
+  });
+
+  it("lets a world theme be built on an OHM theme, inheriting its path, date behaviour and hide", async () => {
+    moduleWith([{ key: "map-1500", base: "historical", colours: { background: "#ffffff" } }]);
+    stubFetch({ [OHM_HISTORICAL]: ohmStyle() });
+    const entry = (await listThemes()).find(theme => theme.key === "map-1500");
+    expect(entry).toMatchObject({ base: "historical", dated: true });
+    const theme = await themeFor("map-1500");
+    expect(theme).toMatchObject({ dated: true, buildings: true });
+    expect(layerIn(theme.style, "background").paint["background-color"]).toBe("#ffffff");
+    expect(layerIn(theme.style, "ohm_landcover_hillshade").layout).toEqual({ visibility: "none" });
+  });
+
+  it("tells a URL theme that is OHM by the style it reads", async () => {
+    moduleWith([{ key: "away-ohm", url: "https://example.org/ohm.json" }]);
+    stubFetch({ "https://example.org/ohm.json": ohmStyle() });
+    const entry = (await listThemes()).find(theme => theme.key === "away-ohm");
+    expect(await validateTheme(entry)).toEqual({ ok: true, buildings: true, dated: true });
+    expect(await themeFor("away-ohm")).toMatchObject({
+      style: "https://example.org/ohm.json",
+      dated: true,
+      buildings: true
+    });
+  });
 });
 
 describe("examples/themes.json", () => {
@@ -488,8 +564,16 @@ describe("validateTheme", () => {
     ]);
     const calls = stubFetch({ [LIBERTY]: style() });
     const themes = await listThemes();
-    expect(await validateTheme(themes.find(t => t.key === "one"))).toEqual({ ok: true, buildings: true });
-    expect(await validateTheme(themes.find(t => t.key === "two"))).toEqual({ ok: true, buildings: true });
+    expect(await validateTheme(themes.find(t => t.key === "one"))).toEqual({
+      ok: true,
+      buildings: true,
+      dated: false
+    });
+    expect(await validateTheme(themes.find(t => t.key === "two"))).toEqual({
+      ok: true,
+      buildings: true,
+      dated: false
+    });
     expect(calls.filter(url => url === LIBERTY)).toHaveLength(1);
   });
 
@@ -542,7 +626,7 @@ describe("validateTheme", () => {
   it("knows whether a style draws buildings, which its scenes need for walls", async () => {
     stubFetch({ "https://example.org/plain.json": style({ layers: [style().layers[0]] }) });
     const entry = await entryFor("plain", [{ key: "plain", url: "https://example.org/plain.json" }]);
-    expect(await validateTheme(entry)).toEqual({ ok: true, buildings: false });
+    expect(await validateTheme(entry)).toEqual({ ok: true, buildings: false, dated: false });
   });
 
   it("says which names of a theme no layer has, a pattern that matches no id among them", async () => {
@@ -561,6 +645,6 @@ describe("validateTheme", () => {
   it("has no buildings when the theme hides them", async () => {
     stubFetch({ [LIBERTY]: style() });
     const entry = await entryFor("bare", [{ key: "bare", base: "liberty", hide: ["building"] }]);
-    expect(await validateTheme(entry)).toEqual({ ok: true, buildings: false });
+    expect(await validateTheme(entry)).toEqual({ ok: true, buildings: false, dated: false });
   });
 });

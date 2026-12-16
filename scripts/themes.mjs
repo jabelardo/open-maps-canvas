@@ -5,6 +5,7 @@
 // colour. Themes come from those, the flags of the active modules, and the world's own themes.json, in that order:
 // the first to claim a key wins it.
 import { loc, MODULE_ID, THEMES } from "./constants.mjs";
+import { isOhmStyle } from "./ohm.mjs";
 import { fixStyle } from "./style-fixes.mjs";
 
 /** Where a world keeps its own themes, beside the scene images the module makes. */
@@ -187,10 +188,23 @@ function fetchStyle(url) {
   return entry.read;
 }
 
+/** Where a style written as a path inside the module is served from. */
+function moduleUrl(path) {
+  return foundry.utils.getRoute(`modules/${MODULE_ID}/${path}`);
+}
+
+/** A style URL, or a module path such as styles/ohm/historical.json, made a URL; null for neither. */
+function styleUrl(path) {
+  if (typeof path !== "string") return null;
+  if (ABSOLUTE.test(path)) return path;
+  return path.startsWith("styles/") ? moduleUrl(path) : null;
+}
+
 /** Where a theme's base style is: one of the module's own themes, or a URL of its own. */
 function baseUrl(entry) {
-  if (THEMES[entry.base]) return THEMES[entry.base].base;
-  if (ABSOLUTE.test(entry.base)) return entry.base;
+  const base = THEMES[entry.base] ? THEMES[entry.base].base : entry.base;
+  const url = styleUrl(base);
+  if (url) return url;
   throw new Error(`${MODULE_ID} | themes: ${entry.key}: no style called ${entry.base}`);
 }
 
@@ -272,6 +286,7 @@ function normalize(raw, source, module = null) {
     ...(module ? { module } : {}),
     ...(url ? { url } : {}),
     ...(base ? { base } : {}),
+    ...(THEMES[base]?.dated || raw.dated ? { dated: true } : {}),
     ...(colours ? { colours } : {}),
     ...(halo ? { halo: halo.trim() } : {}),
     ...(layers ? { layers } : {}),
@@ -296,6 +311,7 @@ function builtinThemes() {
     label: theme.label,
     source: "builtin",
     base: theme.base,
+    ...(theme.dated ? { dated: true } : {}),
     ...(theme.colours ? { colours: theme.colours } : {}),
     ...(theme.halo ? { halo: theme.halo } : {}),
     ...(theme.layers ? { layers: theme.layers } : {}),
@@ -394,20 +410,24 @@ export async function validateTheme(entry) {
   }
   if (style?.version !== 8 || !isPlainObject(style.sources) || !style.layers?.length)
     return { ok: false, reason: "Themes.NotAStyle" };
-  if (entry.url) return { ok: true, buildings: hasBuildings(style) };
+  const dated = !!entry.dated || isOhmStyle(style);
+  if (entry.url) return { ok: true, buildings: hasBuildings(style), dated };
   for (const key of unmatched(entry, style)) console.warn(`${MODULE_ID} | themes: ${entry.key}: no layer ${key}`);
   const applied = applyTheme(style, entry);
-  return { ok: true, buildings: hasBuildings(applied) };
+  return { ok: true, buildings: hasBuildings(applied), dated };
 }
 
 /**
  * Whether a style draws buildings: without them the scene gets no walls, whatever else it draws. The window asks
- * this of the style its map has loaded, so that it can say so rather than leave the walls box to be ticked.
+ * this of the style its map has loaded, so that it can say so rather than leave the walls box to be ticked. OHM's
+ * tiles call their group `buildings`; OpenMapTiles' call it `building`.
  * @param {object} style  a MapLibre style, as read, or as a map has it loaded
  */
 export function hasBuildings(style) {
   return (style?.layers ?? []).some(
-    layer => layer["source-layer"] === "building" && layer.layout?.visibility !== "none"
+    layer =>
+      (layer["source-layer"] === "building" || layer["source-layer"] === "buildings") &&
+      layer.layout?.visibility !== "none"
   );
 }
 
@@ -424,17 +444,25 @@ export async function themeFor(key, themes = null) {
   if (!entry) return null;
   const about = { key: entry.key, label: entry.label, attribution: entry.attribution ?? null };
   if (entry.url) {
-    // MapLibre reads the style itself, from its URL; it is read here only to know whether it draws buildings, and
-    // one that cannot be read is left for the map to say so
-    const buildings = await fetchStyle(entry.url).then(hasBuildings, () => true);
-    return { ...about, style: entry.url, buildings };
+    // MapLibre reads the style itself, from its URL; it is read here only to know whether it draws buildings and
+    // whether it is an OHM style, and one that cannot be read is left for the map to say so
+    const style = await fetchStyle(entry.url).then(
+      style => style,
+      () => null
+    );
+    return {
+      ...about,
+      style: entry.url,
+      buildings: style ? hasBuildings(style) : true,
+      dated: !!entry.dated || (style ? isOhmStyle(style) : false)
+    };
   }
   // A theme built on one of ours is laid over it, whole: what the theme writes has the last word, even a group's
   // colour over one that ours gave a single layer of that group
   const ours = THEMES[entry.base];
   const base = await fetchStyle(baseUrl(entry));
   const style = applyTheme(ours ? applyTheme(base, ours) : base, entry);
-  return { ...about, style, buildings: hasBuildings(style) };
+  return { ...about, style, buildings: hasBuildings(style), dated: !!entry.dated || isOhmStyle(style) };
 }
 
 /**

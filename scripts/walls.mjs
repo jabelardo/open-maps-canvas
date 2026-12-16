@@ -276,22 +276,34 @@ export function buildWalls(edges, { width, height, tolerance = 1, minLength = 2 
 /*  The map and the scene                       */
 /* -------------------------------------------- */
 
+/** The source-layer names a style draws its building outlines from: OpenMapTiles' and OHM's. */
+const BUILDING_LAYERS = ["building", "buildings"];
+
 /**
  * The building outlines of the tiles a map has loaded, tile by tile, in each tile's units.
  * @param {maplibregl.Map} map
+ * @param {object} [options]
+ * @param {object|null} [options.filter]  a MapLibre filter to query the buildings with, such as the plugin's date
+ *   expression on a dated map
  * @returns {{z: number, x: number, y: number, extent: number, rings: object[][]}[]}
  */
-export function buildingTiles(map) {
-  const layer = map.getStyle()?.layers?.find(l => l["source-layer"] === "building");
+export function buildingTiles(map, { filter = null } = {}) {
+  const layers = map.getStyle()?.layers ?? [];
+  const layer = layers.find(l => BUILDING_LAYERS.includes(l["source-layer"]));
   if (!layer) return [];
+  const sourceLayer = layer["source-layer"];
+  const query = { sourceLayer, ...(filter ? { filter } : {}) };
   const tiles = new Map();
-  for (const feature of map.querySourceFeatures(layer.source, { sourceLayer: "building" })) {
-    // MapLibre 4.7 keeps the tile a feature was read from, and its outline in the tile's units, on the feature
-    // it read; the public geometry is in degrees, with no tile to cut it to
+  for (const feature of map.querySourceFeatures(layer.source, query)) {
+    // The public geometry is in degrees, with no tile to cut it to. MapLibre 5.24 keeps the tile coordinates on
+    // the GeoJSONFeature (_z, _x, _y); older 4.x/5.x builds put them on the vector tile feature, so both are read.
     const raw = feature._vectorTileFeature;
-    if (raw?.type !== 3 || !Number.isInteger(raw._z)) continue;
-    const key = `${raw._z}/${raw._x}/${raw._y}`;
-    if (!tiles.has(key)) tiles.set(key, { z: raw._z, x: raw._x, y: raw._y, extent: raw.extent, rings: [] });
+    const z = feature._z ?? raw?._z;
+    const x = feature._x ?? raw?._x;
+    const y = feature._y ?? raw?._y;
+    if (raw?.type !== 3 || !Number.isInteger(z) || !Number.isInteger(x) || !Number.isInteger(y)) continue;
+    const key = `${z}/${x}/${y}`;
+    if (!tiles.has(key)) tiles.set(key, { z, x, y, extent: raw.extent, rings: [] });
     tiles.get(key).rings.push(...raw.loadGeometry());
   }
   return [...tiles.values()];
