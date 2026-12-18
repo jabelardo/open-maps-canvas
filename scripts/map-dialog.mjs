@@ -534,6 +534,9 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         event.preventDefault();
         dateInput.blur();
       } else if (event.key === "Escape") {
+        // The box's own Escape: Foundry would close every window with it
+        event.preventDefault();
+        event.stopPropagation();
         dateInput.value = this.view.date ?? "";
         dateInput.blur();
       }

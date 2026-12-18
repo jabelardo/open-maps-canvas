@@ -17,6 +17,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the map is a crosshair and a click adds a pin where it falls, instead of at the centre of the map. Click it again,
   or press Escape, to stop. Right-clicking the map still adds a pin.
 
+### Fixed
+
+- Escape in the map window's **Date** box puts the date back without closing every open window as well.
+
 ## 0.7.0 - 2026-12-16
 
 ### Added
