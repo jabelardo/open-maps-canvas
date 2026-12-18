@@ -368,7 +368,8 @@ outlines become walls, and how OpenStreetMap's entrances, barriers and roofs bec
 one server after another; the reading of coordinates and links, the place search, the squares for tokens, and the
 historical support: date validation, OHM style detection, the plugin through the module, the committed OHM
 styles' invariants, and the date rules of drawing a map and of making and updating scenes, against a stand-in
-MapLibre map. The map window, the image itself and the drawing of the pins need a browser and are not covered.
+MapLibre map; and the map window's Add pins toggle. The rest of the map window, the image itself and the drawing of
+the pins need a browser and are not covered.
 
 The screenshots of the README are in `docs/images/`.
 

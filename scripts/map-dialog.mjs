@@ -17,6 +17,7 @@ import {
 import { applyDetails, DETAILS, detailLayers, drawnDetails, FLAT, keptDetails, leftOut } from "./map-details.mjs";
 import { applyDateToMap, dateError, isDate } from "./ohm.mjs";
 import { editPin } from "./pin-editor.mjs";
+import { PinPlacing } from "./pin-placing.mjs";
 import * as sets from "./pin-sets.mjs";
 import { formatCoordinates, PlaceFinder } from "./place-search.mjs";
 import { createMapScene, regenerateScene } from "./scene-builder.mjs";
@@ -132,6 +133,8 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #hook = null;
   #typeHook = null;
   #selected = new Set();
+  /** The Add pins button: while on, a click on the map adds a pin there. */
+  #placing = new PinPlacing(at => this.#editPin(null, at).catch(reportError));
   /** Whether the map is small enough for walls, as the window shows it now. */
   #wallsOk = false;
   /** Whether the theme the map draws draws buildings: without them there is nothing to put walls along. */
@@ -505,6 +508,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     preview.hidden = true;
     this.#map.getCanvas().after(preview);
     this.#map.on("contextmenu", event => this.#editPin(null, event.lngLat).catch(reportError));
+    this.#placing.attach(this.#map, root.querySelector("[data-action=addPin]"), root);
     this.#map.on("error", event => console.warn(`${MODULE_ID} |`, event.error ?? event));
     this.#place();
     this.#onMove();
@@ -610,8 +614,17 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   /** @override */
+  async close(options = {}) {
+    // Foundry closes every window on Escape: while adding pins, a pin's editor closes and the map window stays
+    if (this.#placing.keepsOpen(options)) return this;
+    return super.close(options);
+  }
+
+  /** @override */
   _onClose(options) {
     super._onClose?.(options);
+    // The window opens again with adding pins off
+    this.#placing.toggle(false);
     // A scene keeps its own view; the next new map starts where the last one was left
     if (!this.#sceneId) this.#saveView();
     this.#destroyMap();
@@ -1234,7 +1247,7 @@ export class MapDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static #onAddPin() {
-    return this.#editPin(null, this.#map.getCenter());
+    this.#placing.toggle();
   }
 
   static #onEditPin(_event, target) {

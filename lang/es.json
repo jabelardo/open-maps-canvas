@@ -51,7 +51,7 @@
     },
     "Pin": {
       "Search": "Buscar un pin…",
-      "AddCentre": "Añadir un pin en el centro del mapa",
+      "AddPins": "Añadir pines: mientras esté activo, haz clic en el mapa donde va cada pin. Vuelve a pulsarlo, o pulsa Escape, para terminar",
       "Move": "Los pines se pueden arrastrar",
       "Visible": "Los jugadores lo ven",
       "Scene": "Escena",

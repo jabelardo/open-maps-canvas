@@ -51,7 +51,7 @@
     },
     "Pin": {
       "Search": "Find a pin…",
-      "AddCentre": "Add a pin at the centre of the map",
+      "AddPins": "Add pins: while this is on, click the map where each pin goes. Click it again, or press Escape, to stop",
       "Move": "Pins can be dragged",
       "Visible": "Players see it",
       "Scene": "Scene",

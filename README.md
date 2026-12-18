@@ -200,7 +200,9 @@ A new scene starts with **A new set of its own**, so its pins show on no other s
 scene is made asks for the set's name; otherwise the set is made with the scene and takes its name. To share pins
 between scenes, such as several maps of one city, choose the same set for each of them.
 
-- **Right-click the map** to add a pin; click a pin (or its pencil in the list) to edit it.
+- Turn on **Add pins**, the pin button beside the search, and click the map where each pin goes: the cursor is a
+  crosshair while it is on. Click the button again, or press Escape, to stop. **Right-click the map** adds a pin
+  too. Click a pin (or its pencil in the list) to edit it.
 - On a scene, the GM opens the same form with **Ctrl + click** on a pin (**⌘ + click** on a Mac), in the module's
   group or on the token layer.
 - Tick **Pins can be dragged** to move pins on the map. On a scene, dragging a pin with the **Pins** tool moves it
