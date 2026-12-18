@@ -1,6 +1,6 @@
 # Open Maps Canvas
 
-A Foundry VTT module (v14) that turns a view of a real-world map into a 16:9 scene and puts pins on it. Pins belong
+A Foundry VTT module (v13 and v14) that turns a view of a real-world map into a 16:9 scene and puts pins on it. Pins belong
 to named sets, one per city or region; they can link to scenes and journals, and each one can be shown to or hidden
 from the players.
 
@@ -251,7 +251,8 @@ To work with only some types of pins, say the churches, choose them: under the s
 **Shift + click** adds a type to those shown, or takes it away. The window and the canvas each have their own
 filter, kept on this computer. The window's hides the other pins in its list and map; the canvas's hides them in
 the module's group, so clicks, boxes and Alt reach only the types shown. The Tokens layer and the players are not
-filtered.
+filtered. While the canvas's filter is on, the **Pin types** button has a dot; Foundry 13 puts no dots on buttons, so
+there its icon gets a cross instead.
 
 ### Sharing pins
 

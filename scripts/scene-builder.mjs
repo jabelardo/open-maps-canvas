@@ -404,9 +404,24 @@ async function refreshThumbnail(scene) {
   }
 }
 
-/** The background belongs to the scene's first Level, not to the scene; Scene.create drops one given there. */
+/**
+ * Put the map on the scene. From v14 the background belongs to the scene's first Level, which Foundry gives every new
+ * scene; v13 has no Levels and keeps it on the scene.
+ */
 async function setBackground(scene, src) {
-  return scene.updateEmbeddedDocuments("Level", [{ _id: scene.firstLevel.id, background: { src, color: "#dddddd" } }]);
+  const level = scene.firstLevel;
+  if (level) return scene.updateEmbeddedDocuments("Level", [{ _id: level.id, background: { src, color: "#dddddd" } }]);
+  return scene.update({ background: { src }, backgroundColor: "#dddddd" });
+}
+
+/**
+ * The change that sets a flag of the module whole, instead of merging it into the value it had: v14 has an operator
+ * for it, v13 only the "==" key, which v14 deprecates.
+ */
+function replaceFlag(key, value) {
+  const Forced = foundry.data.operators?.ForcedReplacement;
+  if (Forced) return { [`flags.${MODULE_ID}.${key}`]: Forced.create(value) };
+  return { [`flags.${MODULE_ID}.==${key}`]: value };
 }
 
 /**
@@ -462,7 +477,7 @@ export async function regenerateScene(scene, { setId, ...changes } = {}) {
     height: view.height,
     [`flags.${MODULE_ID}.bounds`]: bounds,
     // Set whole: merged into the view it had, the style it holds would keep the sources and keys of the one before
-    [`flags.${MODULE_ID}.view`]: foundry.data.operators.ForcedReplacement.create(view),
+    ...replaceFlag("view", view),
     ...visionChanges(flags.view?.walls, view.walls),
     ...gridChanges({
       had: flags.view?.grid,

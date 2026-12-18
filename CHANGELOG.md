@@ -3,6 +3,14 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Foundry VTT 13**: the module runs on v13 again, with everything it does on v14. On v13 a map scene's picture is
+  the scene's background (v13 has no Levels), and the **Pin types** button shows that the canvas's filter is on with
+  another icon, as v13 draws no dot on a button. Nothing changes on v14.
+
 ## 0.7.0 - 2026-12-16
 
 ### Added

@@ -543,3 +543,83 @@ describe("scenes with a date", () => {
     expect(scene.update).not.toHaveBeenCalled();
   });
 });
+
+describe("scenes on Foundry 14 and 13", () => {
+  const view = { center: ROME, zoom: ZOOM, width: 1920, height: 1080, walls: false };
+  const KEY = `flags.${MODULE_ID}`;
+
+  beforeEach(() => {
+    FakeMap.made = [];
+    globalThis.maplibregl = { Map: FakeMap };
+    installDocument();
+    installScenes();
+    fetchExtras.mockReset();
+  });
+
+  /** Foundry 13: scenes have no Levels, and there is no ForcedReplacement. */
+  function asV13() {
+    game.release.generation = 13;
+    foundry.data = {};
+    Scene.create.mockImplementation(async data => fakeScene({ ...data, firstLevel: undefined }));
+  }
+
+  /** A modern scene, made without walls. */
+  function modernScene(data) {
+    return fakeScene({
+      name: "Rome",
+      width: 1920,
+      height: 1080,
+      flags: {
+        [MODULE_ID]: {
+          bounds: pageBounds(ROME, ZOOM, 1920, 1080),
+          view: { ...view, styleKey: "liberty", style: MODERN, grid: "none", details: [] },
+          osm: null
+        }
+      },
+      ...data
+    });
+  }
+
+  /** The update that gave the scene its new view. */
+  const viewUpdate = scene =>
+    scene.update.mock.calls.map(([update]) => update).find(update => `${KEY}.bounds` in update);
+
+  it("puts the map on a new scene's first Level on v14, and not on the scene", async () => {
+    const scene = await createMapScene({ ...view, name: "Rome", styleKey: "liberty", style: MODERN });
+    expect(scene.updateEmbeddedDocuments).toHaveBeenCalledWith("Level", [
+      { _id: "level", background: { src: expect.stringMatching(/\.webp$/), color: "#dddddd" } }
+    ]);
+    expect(scene.update).not.toHaveBeenCalledWith(expect.objectContaining({ background: expect.anything() }));
+  });
+
+  it("puts the map on the scene itself on v13, which has no Levels", async () => {
+    asV13();
+    const scene = await createMapScene({ ...view, name: "Rome", styleKey: "liberty", style: MODERN });
+    expect(scene.update).toHaveBeenCalledWith({
+      background: { src: expect.stringMatching(/\.webp$/) },
+      backgroundColor: "#dddddd"
+    });
+    expect(scene.updateEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+
+  it("sets the view of a scene drawn again whole with v14's ForcedReplacement", async () => {
+    foundry.data.operators.ForcedReplacement.create = value => ({ forced: value });
+    const scene = modernScene();
+    await regenerateScene(scene, { zoom: 17 });
+    const update = viewUpdate(scene);
+    expect(update[`${KEY}.view`]).toEqual({ forced: expect.objectContaining({ zoom: 17, styleKey: "liberty" }) });
+    expect(update).not.toHaveProperty([`${KEY}.==view`]);
+    expect(scene.updateEmbeddedDocuments).toHaveBeenCalledWith("Level", expect.any(Array));
+  });
+
+  it("sets it whole with the == key on v13, and puts the new map on the scene", async () => {
+    asV13();
+    const scene = modernScene({ firstLevel: undefined });
+    await regenerateScene(scene, { zoom: 17 });
+    const update = viewUpdate(scene);
+    expect(update[`${KEY}.==view`]).toEqual(expect.objectContaining({ zoom: 17, styleKey: "liberty" }));
+    expect(update).not.toHaveProperty([`${KEY}.view`]);
+    expect(scene.update).toHaveBeenCalledWith(expect.objectContaining({ backgroundColor: "#dddddd" }));
+    expect(scene.updateEmbeddedDocuments).not.toHaveBeenCalled();
+  });
+});

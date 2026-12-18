@@ -372,11 +372,26 @@ MapLibre map. The map window, the image itself and the drawing of the pins need 
 
 The screenshots of the README are in `docs/images/`.
 
+### Foundry 13 and 14
+
+The module runs on both. Three things differ, and the code takes the v13 way only where the v14 feature is missing:
+
+- A scene's picture: v14 keeps it on the scene's first Level, which Foundry gives every new scene; v13 has no Levels
+  and keeps it on the scene (`setBackground` in `scene-builder.mjs`).
+- A flag set whole when a scene is drawn again: `foundry.data.operators.ForcedReplacement` in v14; v13 has only the
+  `==` key, which v14 deprecates (`replaceFlag`).
+- Whether the canvas's type filter is on: v14 draws the `pip` of a scene control tool as a dot; v13 does not, so there
+  the button gets another icon (`filterIcon` in `pin-layer.mjs`, by `game.release.generation`).
+
+The stand-in for Foundry in the tests is v14; a test sets `game.release.generation = 13`, and takes away what v13
+lacks, to check the v13 way. Test a release in both. A dataset module's adventure packed in v13 imports in both, as
+v14 moves the background a new scene is given onto its first Level; one packed in v14 is for v14 only.
+
 ### Releasing
 
 1. Put the new version in `module.json`, and give `CHANGELOG.md` a `## 0.2.0 - <date>` section (rename
    `## Unreleased`, if there is one).
-2. Commit, then push the commit and a tag for the version: `git tag v0.2.0 && git push origin master v0.2.0`.
+2. Commit, then push the commit and a tag for the version: `git tag v0.2.0 && git push origin main v0.2.0`.
 
 The tag starts the **Release** workflow (`.github/workflows/release.yml`). It runs the lint and the tests, builds
 the release files with `tools/package.sh` and publishes a GitHub release with the changelog section as its notes.

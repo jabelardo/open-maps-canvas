@@ -233,6 +233,11 @@ export async function movePin(scene, { setId, pin }, x, y) {
 /*  The group in the scene controls             */
 /* -------------------------------------------- */
 
+/** The icon of the type filter's button. v13 draws no dot on a tool: there the icon says the filter is on. */
+export function filterIcon(on) {
+  return on && game.release.generation < 14 ? "fa-solid fa-filter-circle-xmark" : "fa-solid fa-filter";
+}
+
 /**
  * The module's group of tools, for the GM. Foundry asks for it again whenever a scene is drawn, so the window of the
  * scene's map is offered only on a scene the module made.
@@ -240,6 +245,7 @@ export async function movePin(scene, { setId, pin }, x, y) {
 export function sceneControls() {
   if (!game.user.isGM) return null;
   const scene = globalThis.canvas?.scene;
+  const filtered = filterOn(hiddenTypes("canvas"));
   return {
     name: LAYER,
     order: 9,
@@ -268,10 +274,10 @@ export function sceneControls() {
         name: "typeFilter",
         order: 3,
         title: "OMC.Controls.TypeFilter",
-        icon: "fa-solid fa-filter",
+        icon: filterIcon(filtered),
         button: true,
-        // The dot of the button says that some types are filtered out
-        pip: filterOn(hiddenTypes("canvas")),
+        // The button says that some types are filtered out: v14 puts a dot on it, v13 changes its icon
+        pip: filtered,
         onChange: () => openTypeFilter()
       },
       sceneMap: {
@@ -613,6 +619,7 @@ export function registerPinLayer() {
     const tool = globalThis.ui?.controls?.controls?.[LAYER]?.tools?.typeFilter;
     if (!tool) return;
     tool.pip = filterOn(hidden);
+    tool.icon = filterIcon(tool.pip);
     ui.controls.render();
   });
 

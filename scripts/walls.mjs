@@ -344,7 +344,7 @@ export function wallsFromMap(map, bounds, width, height, options) {
 /*  Walls on the scene                          */
 /* -------------------------------------------- */
 
-/** CONST.EDGE_SENSE_TYPES: NONE, LIMITED, NORMAL. */
+/** NONE, LIMITED and NORMAL of CONST.EDGE_SENSE_TYPES (v14), or of CONST.WALL_SENSE_TYPES (v13). */
 const NONE = 0,
   LIMITED = 10,
   NORMAL = 20;

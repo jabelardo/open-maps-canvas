@@ -13,7 +13,8 @@ class InteractionLayer {
 }
 class Container {}
 
-export function installFoundry({ isGM = true } = {}) {
+/** Foundry as the module sees it: v14, unless `generation` says otherwise. */
+export function installFoundry({ isGM = true, generation = 14 } = {}) {
   const stored = new Map();
   const defaults = new Map();
   const registered = new Map();
@@ -44,6 +45,7 @@ export function installFoundry({ isGM = true } = {}) {
   };
 
   globalThis.game = {
+    release: { generation },
     activeTool: "select",
     user: { id: "gm-user", isGM },
     userId: "gm-user",
