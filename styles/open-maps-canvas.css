@@ -95,6 +95,12 @@
 .open-maps-canvas .omc-row button {
   flex: 0 0 34px;
 }
+/* Add pins while it is on: a click on the map adds a pin there */
+.open-maps-canvas .omc-row button.omc-active {
+  background: #d9480f;
+  border-color: #d9480f;
+  color: #fff;
+}
 .open-maps-canvas .omc-buttons {
   display: flex;
   gap: 4px;

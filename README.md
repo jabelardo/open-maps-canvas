@@ -1,6 +1,6 @@
 # Open Maps Canvas
 
-A Foundry VTT module (v14) that turns a view of a real-world map into a 16:9 scene and puts pins on it. Pins belong
+A Foundry VTT module (v13 and v14) that turns a view of a real-world map into a 16:9 scene and puts pins on it. Pins belong
 to named sets, one per city or region; they can link to scenes and journals, and each one can be shown to or hidden
 from the players.
 
@@ -200,7 +200,9 @@ A new scene starts with **A new set of its own**, so its pins show on no other s
 scene is made asks for the set's name; otherwise the set is made with the scene and takes its name. To share pins
 between scenes, such as several maps of one city, choose the same set for each of them.
 
-- **Right-click the map** to add a pin; click a pin (or its pencil in the list) to edit it.
+- Turn on **Add pins**, the pin button beside the search, and click the map where each pin goes: the cursor is a
+  crosshair while it is on. Click the button again, or press Escape, to stop. **Right-click the map** adds a pin
+  too. Click a pin (or its pencil in the list) to edit it.
 - On a scene, the GM opens the same form with **Ctrl + click** on a pin (**⌘ + click** on a Mac), in the module's
   group or on the token layer.
 - Tick **Pins can be dragged** to move pins on the map. On a scene, dragging a pin with the **Pins** tool moves it
@@ -251,7 +253,8 @@ To work with only some types of pins, say the churches, choose them: under the s
 **Shift + click** adds a type to those shown, or takes it away. The window and the canvas each have their own
 filter, kept on this computer. The window's hides the other pins in its list and map; the canvas's hides them in
 the module's group, so clicks, boxes and Alt reach only the types shown. The Tokens layer and the players are not
-filtered.
+filtered. While the canvas's filter is on, the **Pin types** button has a dot; Foundry 13 puts no dots on buttons, so
+there its icon gets a cross instead.
 
 ### Sharing pins
 

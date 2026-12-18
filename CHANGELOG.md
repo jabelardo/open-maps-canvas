@@ -3,6 +3,24 @@
 Notable changes to Open Maps Canvas. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Foundry VTT 13**: the module runs on v13 again, with everything it does on v14. On v13 a map scene's picture is
+  the scene's background (v13 has no Levels), and the **Pin types** button shows that the canvas's filter is on with
+  another icon, as v13 draws no dot on a button. Nothing changes on v14.
+
+### Changed
+
+- The pin button beside the search in the map window is now **Add pins**, a toggle: while it is on, the cursor over
+  the map is a crosshair and a click adds a pin where it falls, instead of at the centre of the map. Click it again,
+  or press Escape, to stop. Right-clicking the map still adds a pin.
+
+### Fixed
+
+- Escape in the map window's **Date** box puts the date back without closing every open window as well.
+
 ## 0.7.0 - 2026-12-16
 
 ### Added

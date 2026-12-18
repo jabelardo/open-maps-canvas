@@ -385,11 +385,18 @@ describe("the module's group in the scene controls", () => {
   });
 
   it("opens the window of the pin types, whose button has a dot while some are filtered out", async () => {
-    expect(sceneControls().tools.typeFilter).toMatchObject({ button: true, pip: false });
+    expect(sceneControls().tools.typeFilter).toMatchObject({ button: true, pip: false, icon: "fa-solid fa-filter" });
     sceneControls().tools.typeFilter.onChange();
     expect(openTypeFilter).toHaveBeenCalled();
     await setHiddenTypes(["port"]);
-    expect(sceneControls().tools.typeFilter.pip).toBe(true);
+    expect(sceneControls().tools.typeFilter).toMatchObject({ pip: true, icon: "fa-solid fa-filter" });
+  });
+
+  it("on v13, which draws no dot on a tool, gives the filter's button another icon while some are filtered out", async () => {
+    game.release.generation = 13;
+    expect(sceneControls().tools.typeFilter.icon).toBe("fa-solid fa-filter");
+    await setHiddenTypes(["port"]);
+    expect(sceneControls().tools.typeFilter.icon).toBe("fa-solid fa-filter-circle-xmark");
   });
 
   it("opens the map window for a new scene", () => {
@@ -461,7 +468,20 @@ describe("registerPinLayer", () => {
     hook(FILTER_HOOK)("canvas", new Set(["port"]));
     expect(canvas[LAYER].refreshPins).toHaveBeenCalled();
     expect(tool.pip).toBe(true);
+    expect(tool.icon).toBe("fa-solid fa-filter");
     expect(ui.controls.render).toHaveBeenCalled();
+  });
+
+  it("on v13, changes the icon of the filter's button instead, and back when the filter is off", () => {
+    game.release.generation = 13;
+    canvas[LAYER].refreshPins = vi.fn();
+    const tool = { pip: false, icon: "fa-solid fa-filter" };
+    globalThis.ui.controls = { controls: { [LAYER]: { tools: { typeFilter: tool } } }, render: vi.fn() };
+    hook(FILTER_HOOK)("canvas", new Set(["port"]));
+    expect(tool.icon).toBe("fa-solid fa-filter-circle-xmark");
+    hook(FILTER_HOOK)("canvas", new Set());
+    expect(tool.icon).toBe("fa-solid fa-filter");
+    expect(ui.controls.render).toHaveBeenCalledTimes(2);
   });
 
   it("fits the pins to the zoom as the canvas pans", () => {
